@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/format12.css' %}"/>
+    <link rel="stylesheet" href="{% static 'css/format_func_form.css' %}"/>
+    <meta charset="UTF-8">
+    <title>Форма 13</title>
+</head>
+<body>
+    <h1>Форма 13</h1>
+    <table>
+        <thead>
+
+            <tr>
+                <th rowspan="6">№ по<br>порядку</th>
+                <th rowspan="6">Фамилия, инициалы,<br>должность (специальность,<br>профессия)</th>
+                <th rowspan="6">Табельный<br>номер</th>
+                <th colspan="16">Отметка о явках и неявках на работу по числам месяца</th>
+                <th colspan="2">Отработано за </th>
+                <th colspan="6">Данные для начисления зп</th>
+                <th colspan="4" rowspan="2">Неявки по причинам</th>
+
+            </tr>
+            <tr>
+                <th rowspan="3">1</th>
+                <th rowspan="3">2</th>
+                <th rowspan="3">3</th>
+                <th rowspan="3">4</th>
+                <th rowspan="3">5</th>
+                <th rowspan="3">6</th>
+                <th rowspan="3">7</th>
+                <th rowspan="3">8</th>
+                <th rowspan="3">9</th>
+                <th rowspan="3">10</th>
+                <th rowspan="3">11</th>
+                <th rowspan="3">12</th>
+                <th rowspan="3">13</th>
+                <th rowspan="3">14</th>
+                <th rowspan="3">15</th>
+                <th rowspan="3">X</th>
+                <th rowspan="3">Половину месяца(I, II)</th>
+                <th rowspan="3" >Месяц</th>
+                <th colspan="6" >Код вида оплаты</th>
+            </tr>
+            <tr>
+                <th colspan="6">     </th>
+                <th rowspan="4">код</th>
+                <th rowspan="4">дни(часы)</th>
+                <th rowspan="4">код</th>
+                <th rowspan="4">дни(часы)</th>
+            </tr>
+            <tr>
+                <th colspan="6">Корреспондентсикй счет</th>
+            </tr>
+            <tr>
+                <th rowspan="2">16</th>
+                <th rowspan="2">17</th>
+                <th rowspan="2">18</th>
+                <th rowspan="2">19</th>
+                <th rowspan="2">20</th>
+                <th rowspan="2">21</th>
+                <th rowspan="2">22</th>
+                <th rowspan="2">23</th>
+                <th rowspan="2">24</th>
+                <th rowspan="2">25</th>
+                <th rowspan="2">26</th>
+                <th rowspan="2">27</th>
+                <th rowspan="2">28</th>
+                <th rowspan="2">29</th>
+                <th rowspan="2">30</th>
+                <th rowspan="2">31</th>
+                <th colspan="2">дни</th>
+                <th colspan="6"></th>
+            </tr>
+            <tr>
+                <th colspan="2">часы</th>
+                <th >код вида оплаты</th>
+                <th >кор<br>респонди<br>рующий<br>счет</th>
+                <th >дни(часы)</th>
+                <th >код вида оплаты</th>
+                <th >кор<br>респонди<br>рующий<br>счет</th>
+                <th >дни(часы)</th>
+            </tr>
+            <tr>
+                <th>1</th>
+                <th>2</th>
+                <th>3</th>
+                <th colspan="16">4</th>
+                <th>5</th>
+                <th>6</th>
+                <th>7</th>
+                <th>8</th>
+                <th>9</th>
+                <th>7</th>
+                <th>8</th>
+                <th>9</th>
+                <th>10</th>
+                <th>11</th>
+                <th>12</th>
+                <th>13</th>
+            </tr>
+
+        </thead>
+        <tbody>
+             <tr>
+                <td rowspan="5">1</td>
+                <td class="employee-name" rowspan="4">{{full_name}}<br>{{pos}}<br>{{dep}}</td>
+                <td rowspan="4">---</td>
+                {% for elem in profiles16%}
+                        <td>{{elem.workday_day}}</td>
+                {% endfor%}
+                <td>
+                    ~
+                </td>
+                <td>{{w_day_first}}</td>
+                <td rowspan="2">{{total_w_day}}</td>
+                <td rowspan="4"></td>
+                 <td rowspan="4"></td>
+                 <td rowspan="4"></td>
+                 <td rowspan="4"></td>
+                 <td rowspan="4"></td>
+                <td rowspan="4"></td>
+                 <td>M</td>
+                <td>{{m_day}}</td>
+                 <td>V</td>
+                <td>{{v_day}}</td>
+            </tr>
+            <tr>
+                {% for elem in w_hours_15%}
+                    <td>{{elem}}</td>
+                {% endfor%}
+                <td>
+                    ~
+                </td>
+                <td>{{w_time_first}}</td>
+                <td>S</td>
+                <td >{{s_day}}</td>
+                <td >K</td>
+                <td >{{k_day}}</td>
+            </tr>
+            <tr>
+                {% for elem in profiles32 %}
+                        <td>{{elem.workday_day}}</td>
+                {% endfor%}
+                <td>{{w_day_second}}</td>
+                <td rowspan="2">{{total_w_time}}</td>
+                <td >О</td>
+                <td >{{o_day}}</td>
+                <td >Z</td>
+                <td >{{z_day}}</td>
+            </tr>
+            <tr>
+                {% for elem in w_hours_31 %}
+                        <td>{{elem}}</td>
+                {% endfor%}
+                <td>{{w_time_second}}</td>
+                <td>F</td>
+                <td>{{f_day}}</td>
+                <td>H</td>
+                <td>{{h_day}}</td>
+            </tr>
+            </tr>
+
+        </tbody>
+    </table>
+    <div class="notes">
+    </div>
+</body>
+</html>

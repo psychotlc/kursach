@@ -1,0 +1,39 @@
+
+.edit_prof_but {
+	display: inline-block;
+	box-sizing: border-box;
+	position: fixed;
+    top: 20px;
+    right: 100px;
+	padding: 0 15px;
+	margin: 0 15px 15px 0;
+	outline: none;
+	border: 1px solid #7952b3;
+	border-radius: 5px;
+	height: 38px;
+	line-height: 38px;
+	font-size: 14px;
+	font-weight: 600;
+	text-decoration: none;
+	color: #fff;
+	background-color: #7952b3;
+	cursor: pointer;
+	user-select: none;
+	appearance: none;
+	touch-action: manipulation;
+}
+.edit_prof_but:focus {
+	box-shadow: 0 0 0 3px rgb(121 82 179 / 25%);
+}
+.edit_prof_but:hover {
+	background-color: #61428f;
+	border-color: #61428f;
+}
+.edit_prof_but:active {
+	background-color: #61428f !important;
+	border-color: #61428f !important;
+}
+.edit_prof_but:disabled {
+	pointer-events: none;
+	opacity: 0.65;
+}

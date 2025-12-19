@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/format_func_form.css' %}"/>
+    <link rel="stylesheet" href="{% static 'css/format_exit.css' %}"/>
+    <meta charset="UTF-8">
+    <title>Подтверждение</title>
+</head>
+<body>
+    <div><a class="profile_table_button" href="{% url 'show_profile_director' %}">Назад</a></div>
+    <div><a class="profile_table_button_exit" href="{% url 'custom_logout' %}">Exit</a></div>
+    <h1 class="heading">Подтверждение заявок</h1>
+    <div class="border">
+        <div class="profile_table">
+                <div>id пользователя</div>
+                <div>Дата начала </div>
+                <div>Конец</div>
+                <div>Тип</div>
+                <div>Действие</div>
+                {% for emp in p %}
+                    <div>{{emp.temp.emp_id_id}}</div>
+                    <div>{{emp.temp.date_start}}</div>
+                    <div>{{emp.temp.date_end}}</div>
+                    <div>{{emp.temp.type_of_func}}</div>
+                    <div>
+                        {%if emp.temp.type_of_func == 'medical' %}
+                            <form method="POST" action="{% url 'approvefuncmedic' %}">
+                                 {% csrf_token %}
+                                <button class="profile_table_button" type="submit">Одобрить</button>
+                            </form>
+<!--                            <form method="POST" action="{% url 'rejectfuncmedic' %}">-->
+<!--                                {% csrf_token %}-->
+<!--                                <input type="hidden" name="temp_id" value="{{emp.temp.emp_id_id}}">-->
+<!--                                <input type="hidden" name="temp_date_start" value="{{emp.temp.date_start}}">-->
+<!--                                <input type="hidden" name="temp_date_end" value="{{emp.temp.date_end}}">-->
+<!--                                <button type="submit" class="profile_table_button">Отказть</button>-->
+<!--                            </form>-->
+                        {% elif emp.temp.type_of_func == 'vocation' %}
+                            <form method="POST" action="{% url 'approvefuncvocation' %}">
+                                 {% csrf_token %}
+                                <button class="profile_table_button" type="submit">Одобрить</button>
+                            </form>
+                            <form method="POST" action="{% url 'rejectfuncvocation' %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="temp_id" value="{{ emp.temp.emp_id_id }}">
+                                <input type="hidden" name="temp_date_start" value="{{ emp.temp.date_start }}">
+                                <input type="hidden" name="temp_date_end" value="{{ emp.temp.date_end }}">
+                                <button type="submit" class="profile_table_button">Отказть</button>
+                            </form>
+                        {% elif emp.temp.type_of_func == 'otgul' %}
+                            <form method="POST" action="{% url 'approvefuncotgul' %}">
+                                 {% csrf_token %}
+                                <button class="profile_table_button" type="submit">Одобрить</button>
+                            </form>
+                            <form method="POST" action="{% url 'rejectfuncotgul' %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="temp_id" value="{{ emp.temp.emp_id_id }}">
+                                <input type="hidden" name="temp_date_start" value="{{ emp.temp.date_start }}">
+                                <input type="hidden" name="temp_date_end" value="{{ emp.temp.date_end }}">
+                                <button type="submit" class="profile_table_button">Отказть</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+        </div>
+    </div>
+</body>
+</html>

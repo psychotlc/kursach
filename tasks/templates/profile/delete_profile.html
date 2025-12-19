@@ -1,0 +1,8 @@
+<h2>Удалить</h2>
+<form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Удалить</button>
+</form>
+
+<a class="profile_table_button" href="{% url 'show_profile' %}">Назад</a>

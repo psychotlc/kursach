@@ -1,0 +1,26 @@
+<head>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/format.css' %}"/>
+    <link rel="stylesheet" href="{% static 'css/format_exit.css' %}"/>
+    <link rel="stylesheet" href="{% static 'css/add_profile.css' %}"/>
+    <meta charset="UTF-8">
+    <title>Добавление сотрудника</title>
+</head>
+<body>
+    <div><a class="profile_table_button" href="{% url 'show_profile' %}">Назад</a></div>
+    <div><a class="profile_table_button_exit" href="{% url 'custom_logout' %}">Exit</a></div>
+    <div class="form-container">
+        <h2 class="form-title">Добавить сотрудника</h2>
+            {% if user.is_superuser %}
+            <form method="post" class="employee-form" novalidate>
+                {% csrf_token %}
+                <div class="form-fields">
+                    {{ form.as_p }}
+                </div>
+                <button type="submit" class="profile_table_button">Добавить</button>
+            </form>
+            {% else %}
+            <p>У вас нет прав для создания пользователей.</p>
+            {% endif %}
+    </div>
+</body>

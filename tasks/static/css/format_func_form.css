@@ -1,0 +1,54 @@
+.border{
+    background-color: black;
+}
+
+.profile_table > div {
+      background-color: white;
+      padding: 10px;
+    }
+
+.profile_table {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(auto, auto));
+  grid-gap: 2px;
+}
+
+.heading{
+    text-align: center
+}
+
+.profile_table_button {
+	display: inline-block;
+	box-sizing: border-box;
+	padding: 0 15px;
+	margin: 0 15px 15px 0;
+	outline: none;
+	border: 1px solid #7952b3;
+	border-radius: 5px;
+	height: 38px;
+	line-height: 38px;
+	font-size: 14px;
+	font-weight: 600;
+	text-decoration: none;
+	color: #fff;
+	background-color: #7952b3;
+	cursor: pointer;
+	user-select: none;
+	appearance: none;
+	touch-action: manipulation;
+}
+.profile_table_button:focus {
+	box-shadow: 0 0 0 3px rgb(121 82 179 / 25%);
+}
+.profile_table_button:hover {
+	background-color: #61428f;
+	border-color: #61428f;
+}
+.profile_table_button:active {
+	background-color: #61428f !important;
+	border-color: #61428f !important;
+}
+.profile_table_button:disabled {
+	pointer-events: none;
+	opacity: 0.65;
+}

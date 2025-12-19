@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/format.css' %}"/>
+    <link rel="stylesheet" href="{% static 'css/format_exit.css' %}"/>
+    <link rel="stylesheet" href="{% static 'css/format_add_application_buttons.css' %}"/>
+    <meta charset="UTF-8">
+    <title>Учет сотрудников</title>
+</head>
+<body>
+    <div><a class="profile_table_button_exit" href="{% url 'custom_logout' %}">Exit</a> </div>
+    <div>
+        <a class="format_add_application_button" href="{% url 'approveform' %}">Заявки</a>
+        <a class="format_add_application_button" href="{% url 'add_profile' %}">Добавить сотрудника</a>
+    </div>
+    <br>
+    <h1 class="heading">Учет сотрудников</h1>
+    <div class="border">
+        <div class="profile_table">
+                <div>ФИО</div>
+                <div>Должность</div>
+                <div>Отдел</div>
+                <div>Functions</div>
+                {% for emp in employees %}
+                    <div>{{emp.full_name}}</div>
+                    <div>{{emp.position}}</div>
+                    <div>{{emp.department}}</div>
+                    <div>
+                        <a class="profile_table_button" href="{% url 'delete_profile' emp.id %}">Delete</a>
+                        <a class="profile_table_button" href="{% url 'edit_profile' emp.id %}">Edit</a>
+                        <a class="profile_table_button" href="{% url 'get_profile' emp.id %}">Форма-12</a>
+                        <a class="profile_table_button" href="{% url 'get_profile13' emp.id %}">Форма-13</a>
+                        <a class="profile_table_button"href="{% url 'history' %}?id={{ emp.face_id }}">История</a>
+
+                    </div>
+                {% endfor %}
+        </div>
+    </div>
+</body>
+</html>

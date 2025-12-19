@@ -1,0 +1,54 @@
+.employee-form {
+    max-width: 500px;
+    margin: 0 auto;
+    padding: 15px;
+}
+
+.form-fields {
+    margin-bottom: 20px;
+}
+
+h2.form-title {
+    text-align: center;
+    margin-bottom: 10x;
+}
+
+form {
+    background-color: #fff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 15px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+form p {
+    margin-bottom: 10px;
+}
+
+form input, form select, form textarea {
+    width: 100%;
+    padding: 8px;
+    margin-bottom: 8px;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+    height: 30px;
+}
+
+form button {
+    width: 100%;
+    padding: 10px;
+    border-radius: 5px;
+    background-color: #7952b3;
+    color: white;
+    font-size: 16px;
+    border: none;
+    cursor: pointer;
+}
+
+form button:hover {
+    background-color: #61428f;
+}
+
+form button:active {
+    background-color: #514380;
+}

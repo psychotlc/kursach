@@ -1,0 +1,19 @@
+.border{
+    background-color: black;
+}
+
+.history_table > div {
+      background-color: white;
+      padding: 10px;
+    }
+
+.history_table {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(auto, auto)) 300px;
+  grid-gap: 2px;
+}
+
+.heading{
+    text-align: center
+}
+

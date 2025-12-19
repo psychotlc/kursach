@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/format12.css' %}"/>
+    <link rel="stylesheet" href="{% static 'css/format_func_form.css' %}"/>
+    <meta charset="UTF-8">
+    <title>Форма 12</title>
+</head>
+<body>
+
+    <h1>Форма 12</h1>
+    <table>
+        <thead>
+            <tr>
+                <th rowspan="5">№ по<br>порядку</th>
+                <th rowspan="5">Фамилия, инициалы,<br>должность (специальность,<br>профессия)</th>
+                <th rowspan="5">Табельный<br>номер</th>
+                <th colspan="33">Отметка о явках и неявках на работу по числам месяца</th>
+                <th colspan="1" ></th>
+                <th colspan="1"></th>
+                <th colspan="2"></th>
+                <th colspan="1"></th>
+                <th colspan="2"></th>
+                <th rowspan="5">Количество<br>неявок дней(часов)</th>
+                <th colspan="2" >Из них<br>по причинам</th>
+                <th rowspan="5" >Коли<br>чество вых<br>одных<br>и праз<br>дничных<br>дней</th>
+            </tr>
+            <tr>
+                <th rowspan="4">1</th>
+                <th rowspan="4">2</th>
+                <th rowspan="4">3</th>
+                <th rowspan="4">4</th>
+                <th rowspan="4">5</th>
+                <th rowspan="4">6</th>
+                <th rowspan="4">7</th>
+                <th rowspan="4">8</th>
+                <th rowspan="4">9</th>
+                <th rowspan="4">10</th>
+                <th rowspan="4">11</th>
+                <th rowspan="4">12</th>
+                <th rowspan="4">13</th>
+                <th rowspan="4">14</th>
+                <th rowspan="4">15</th>
+                <th rowspan="6">Отработано за<br> I половину месяца</th>
+                <th rowspan="4">16</th>
+                <th rowspan="4">17</th>
+                <th rowspan="4">18</th>
+                <th rowspan="4">19</th>
+                <th rowspan="4">20</th>
+                <th rowspan="4">21</th>
+                <th rowspan="4">22</th>
+                <th rowspan="4">23</th>
+                <th rowspan="4">24</th>
+                <th rowspan="4">25</th>
+                <th rowspan="4">26</th>
+                <th rowspan="4">27</th>
+                <th rowspan="4">28</th>
+                <th rowspan="4">29</th>
+                <th rowspan="4">30</th>
+                <th rowspan="4">31</th>
+                <th rowspan="4">Отработано за<br> II половину месяца</th>
+                <th rowspan="4">Дней</th>
+                <th colspan="7">Часов</th>
+                <th rowspan="4">код</th>
+                <th rowspan="4">коли<br>чество<br>дней(часов)</th>
+                <tr>
+                    <th rowspan="3">Всего</th>
+                    <th colspan="5">Из них</th>
+                </tr>
+                <tr>
+                    <th rowspan="2">Сверхурочных</th>
+                    <th rowspan="2">Ночных</th>
+                    <th rowspan="2">Праздничных</th>
+                    <th rowspan="2" colspan="2"></th>
+                </tr>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <th>1</th>
+                <th>2</th>
+                <th>3</th>
+                <th colspan="15" >4</th>
+                <th>5</th>
+                <th colspan="16">6</th>
+                <th>7</th>
+                <th>8</th>
+                <th>9</th>
+                <th>10</th>
+                <th>11</th>
+                <th>12</th>
+                <th colspan="2">13</th>
+                <th>14</th>
+                <th>15</th>
+                <th>16</th>
+                <th>17</th>
+            </tr>
+            <tr>
+                <td rowspan="8">1</td>
+                <td class="employee-name" rowspan="8">{{full_name}}<br>{{pos}}<br>{{dep}}</td>
+                <td rowspan="8">---</td>
+                {% for elem in profiles%}
+                    {% if forloop.counter0 == 15 %}
+                        <td rowspan="7">{{elem}}</td>
+                    {% elif forloop.counter0 == 32 %}
+                        <td  rowspan="7">{{elem}}</td>
+                    {% else %}
+                        <td  rowspan="7">{{elem.workday_day}}</td>
+                    {% endif %}
+                {% endfor%}
+                <td rowspan="8">{{total_w_day}}</td>
+                <td rowspan="8">{{total_w_time}}</td>
+                <td rowspan="8">0</td>
+                <td rowspan="8">0</td>
+                <td rowspan="8">{{f_day}}</td>
+                <td rowspan="8" colspan="2">0</td>
+                <td rowspan="8">{{total_mis}}</td>
+                <tr>
+                    <td >M</td>
+                    <td>{{m_day}}</td>
+                    <td rowspan="7">{{w_and_f_days}}</td>
+                </tr>
+                <tr>
+                    <td>V</td>
+                    <td>{{v_day}}</td>
+                </tr>
+                <tr>
+                    <td>S</td>
+                    <td>{{s_day}}</td>
+                </tr>
+                <tr>
+                    <td>O</td>
+                    <td>{{o_day}}</td>
+                </tr>
+                <tr>
+                    <td>Z</td>
+                    <td>{{z_day}}</td>
+                </tr>
+                <tr>
+                    <td rowspan="2">K</td>
+                    <td rowspan="2">{{k_day}}</td>
+                </tr>
+            </tr>
+            <tr>
+                {% for elem in w_hours %}
+                    {% if forloop.counter0 == 15 %}
+                        <td>{{elem}}</td>
+                    {% else %}
+                        <td>{{elem}}</td>
+                    {% endif %}
+                {% endfor %}
+            </tr>
+        </tbody>
+    </table>
+    <div class="notes">
+    </div>
+</body>
+</html>

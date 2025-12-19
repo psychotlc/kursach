@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    {% load static %}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Система учета рабочего времени</title>
+
+    <!-- подключи свои css если надо -->
+    <link rel="stylesheet" href="{% static 'css/format.css' %}"/>
+    <link rel="stylesheet" href="{% static 'css/format_exit.css' %}"/>
+    <link rel="stylesheet" href="{% static 'css/add_profile.css' %}"/>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <div><a class="profile_table_button" href="{% url 'show_profile' %}">Назад</a></div>
+    <div><a class="profile_table_button_exit" href="{% url 'custom_logout' %}">Exit</a></div>
+
+    <div style="display:flex; justify-content:center; align-items:center; height:70vh;">
+        <img id="cam"
+             src="{% url 'snapshot_image' %}?t={{ ts }}"
+             alt="snapshot"
+             style="max-width:640px; max-height:640px; border:2px solid #ccc; border-radius:8px;">
+    </div>
+
+    <script>
+      // обновляем картинку каждые 300 мс (≈ 3 fps). Поставь 100-200 если надо чаще
+      const img = document.getElementById('cam');
+      setInterval(() => {
+        img.src = "{% url 'snapshot_image' %}?t=" + Date.now();
+      }, 500);
+    </script>
+</body>
+</html>

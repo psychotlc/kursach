@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    {% load static %}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>История сотрудника</title>
+
+    <link rel="stylesheet" href="{% static 'css/format.css' %}"/>
+    <link rel="stylesheet" href="{% static 'css/format_exit.css' %}"/>
+    <link rel="stylesheet" href="{% static 'css/add_profile.css' %}"/>
+
+    <style>
+      .wrap { max-width: 1100px; margin: 80px auto 30px; padding: 0 16px; }
+      .toolbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom: 14px; }
+      .event { border: 1px solid rgba(0,0,0,.15); border-radius: 12px; padding: 12px; margin-bottom: 14px; }
+      .event-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+      .event-time { font-weight: 700; }
+      .event-meta { opacity:.75; font-size: 14px; }
+      .event-photos { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+      .event-photos img { height: 160px; border-radius: 10px; object-fit: cover; }
+    </style>
+</head>
+<body>
+    <div><a class="profile_table_button" href="{% url 'show_profile' %}">Назад</a></div>
+    <div><a class="profile_table_button_exit" href="{% url 'custom_logout' %}">Exit</a></div>
+
+    <div class="wrap">
+      <div class="toolbar">
+        <label>Работник:</label>
+        <select id="personSelect">
+          <option value="0">0</option>
+          <option value="1">1</option>
+        </select>
+        <button id="reloadBtn" type="button">Показать</button>
+        <span id="status" style="opacity:.75;"></span>
+      </div>
+
+      <div id="events"></div>
+    </div>
+
+    <script>
+      const eventsEl = document.getElementById("events");
+      const statusEl = document.getElementById("status");
+      const sel = document.getElementById("personSelect");
+
+      function getQueryId() {
+        const p = new URLSearchParams(window.location.search);
+        const id = p.get("id");
+        if (id === "0" || id === "1") return id;
+        return "0";
+      }
+
+      async function loadHistory(personId) {
+        statusEl.textContent = "Загружаю...";
+        eventsEl.innerHTML = "";
+
+        try {
+          const resp = await fetch(`/api/history/${personId}/`, { credentials: "same-origin" });
+          if (!resp.ok) throw new Error("API error: " + resp.status);
+          const data = await resp.json();
+
+          const events = data.events || [];
+          statusEl.textContent = `Найдено событий: ${events.length}`;
+
+          if (!events.length) {
+            eventsEl.innerHTML = "<div>Пока нет засвечений.</div>";
+            return;
+          }
+
+          for (const e of events) {
+            const div = document.createElement("div");
+            div.className = "event";
+            div.setAttribute("data-time", e.datetime);
+
+            const who = (e.meta && e.meta.person_name) ? `${e.meta.person_name} (ID: ${e.meta.person_idx})` : "";
+
+            div.innerHTML = `
+              <div class="event-head">
+                <div class="event-time">${e.datetime}</div>
+                <div class="event-meta">${who}</div>
+              </div>
+              <div class="event-photos"></div>
+            `;
+
+            const photos = div.querySelector(".event-photos");
+            for (const url of (e.images || [])) {
+              const img = document.createElement("img");
+              img.src = url;
+              img.loading = "lazy";
+              photos.appendChild(img);
+            }
+
+            eventsEl.appendChild(div);
+          }
+        } catch (err) {
+          statusEl.textContent = "Ошибка загрузки";
+          eventsEl.innerHTML = `<div style="color:#b00;">${err}</div>`;
+        }
+      }
+
+      // init
+      const initialId = getQueryId();
+      sel.value = initialId;
+      loadHistory(initialId);
+
+      document.getElementById("reloadBtn").addEventListener("click", () => {
+        const id = sel.value;
+        const url = new URL(window.location.href);
+        url.searchParams.set("id", id);
+        window.history.replaceState({}, "", url);
+        loadHistory(id);
+      });
+    </script>
+</body>
+</html>

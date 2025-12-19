@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/format_exit.css' %}"/>
+    <link rel="stylesheet" href="{% static 'css/format.css' %}"/>
+    <link rel="stylesheet" href="{% static 'css/edit_prof_but.css' %}"/>
+    <meta charset="UTF-8">
+    <title>Оформление </title>
+</head>
+<body>
+    <h1>Добро пожаловать, {{us_name}}!</h1>
+    <div><a class="profile_table_button_exit" href="{% url 'custom_logout' %}">Exit</a></div>
+    <div><a class="edit_prof_but" href="{% url 'user_edit_profile' emp.id %}">Редактировать профиль</a></div>
+    <div><a class="profile_table_button" href="{% url 'medical' %}">Оформить больничный</a>
+        <a class="profile_table_button" href="{% url 'vocation' %}">Оформить отпуск</a>
+        <a class="profile_table_button" href="{% url 'otgul' %}">Оформить отгул</a>
+    </div>
+    <h2 align="center">История заявок </h2>
+    <div class="border">
+        <div class="profile_table">
+                <div>Тип</div>
+                <div>Дата начала</div>
+                <div>Дата конца</div>
+                <div>Статус</div>
+                {% for p in prof %}
+                    <div>{{p.type_of_func}}</div>
+                    <div>{{p.date_start}}</div>
+                    <div>{{p.date_end}}</div>
+                    <div>{{p.stat_apl}}</div>
+                {% endfor %}
+        </div>
+    </div>
+</body>
+</html>

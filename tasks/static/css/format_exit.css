@@ -1,0 +1,40 @@
+
+.profile_table_button_exit {
+	display: inline-block;
+	box-sizing: border-box;
+	position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 1000;
+	padding: 0 15px;
+	margin: 0 15px 15px 0;
+	outline: none;
+	border: 1px solid #7952b3;
+	border-radius: 5px;
+	height: 38px;
+	line-height: 38px;
+	font-size: 14px;
+	font-weight: 600;
+	text-decoration: none;
+	color: #fff;
+	background-color: #7952b3;
+	cursor: pointer;
+	user-select: none;
+	appearance: none;
+	touch-action: manipulation;
+}
+.profile_table_button_exit:focus {
+	box-shadow: 0 0 0 3px rgb(121 82 179 / 25%);
+}
+.profile_table_button_exit:hover {
+	background-color: #61428f;
+	border-color: #61428f;
+}
+.profile_table_button_exit:active {
+	background-color: #61428f !important;
+	border-color: #61428f !important;
+}
+.profile_table_button_exit:disabled {
+	pointer-events: none;
+	opacity: 0.65;
+}

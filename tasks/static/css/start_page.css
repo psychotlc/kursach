@@ -1,0 +1,52 @@
+/* Основные стили для страницы index */
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 0;
+    background-color: #f0f4f8;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+.index-container {
+    text-align: center;
+    background-color: #ffffff;
+    padding: 20px 40px;
+    border-radius: 10px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.index-title {
+    font-size: 24px;
+    color: #333333;
+    margin-bottom: 20px;
+}
+
+.index-login-button {
+    display: inline-block;
+    text-decoration: none;
+    background-color: #7952b3;
+    color: #fff;
+    padding: 10px 20px;
+    font-size: 16px;
+    border-radius: 5px;
+    transition: background-color 0.3s;
+}
+
+.index-login-button {
+	box-shadow: 0 0 0 3px rgb(121 82 179 / 25%);
+}
+.index-login-button :hover {
+	background-color: #61428f;
+	border-color: #61428f;
+}
+.index-login-button :active {
+	background-color: #61428f !important;
+	border-color: #61428f !important;
+}
+.index-login-button :disabled {
+	pointer-events: none;
+	opacity: 0.65;
+}
