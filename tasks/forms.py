@@ -1,17 +1,42 @@
 from django import forms
-from tasks.models import Employee, Workday, Attendance, Temp
+from tasks.models import Employee, Workday, Attendance, Temp, Department
 
 
 class AddEmployeeForm(forms.ModelForm):
-    full_name = forms.CharField(label='FIO')
-    department = forms.CharField(label='department')
-    position = forms.CharField(label='position')
-    email = forms.CharField(label='email')
-    password = forms.CharField(label='Пароль', widget=forms.PasswordInput, required=True)
-
+    # Поля, которые нужны для создания пользователя
+    email = forms.EmailField(label='Email', required=True)
+    password = forms.CharField(
+        label='Пароль', 
+        widget=forms.PasswordInput, 
+        required=True,
+        min_length=8,
+        help_text='Минимум 8 символов'
+    )
+    
     class Meta:
         model = Employee
-        fields = ['full_name', 'position', 'department']
+        fields = ['full_name', 'position', 'department', 'email', 'password']
+        widgets = {
+            'department': forms.Select(attrs={'class': 'form-control'}),
+            'full_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Иванов Иван Иванович'}),
+            'position': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Должность'}),
+            'email': forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'example@company.com'}),
+        }
+        labels = {
+            'full_name': 'ФИО',
+            'position': 'Должность',
+            'department': 'Отдел',
+        }
+    
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Настроить queryset для выпадающего списка отделов
+        self.fields['department'].queryset = Department.objects.all().order_by('name')
+        
+        # Если отделов нет - показать сообщение
+        if not Department.objects.exists():
+            self.fields['department'].help_text = 'Нет отделов в базе. Сначала добавьте отделы в админке.'
+            self.fields['department'].disabled = True
 
 
 class Medical(forms.ModelForm):

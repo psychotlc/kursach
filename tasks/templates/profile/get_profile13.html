@@ -4,167 +4,192 @@
     {% load static %}
     <link rel="stylesheet" href="{% static 'css/format12.css' %}"/>
     <link rel="stylesheet" href="{% static 'css/format_func_form.css' %}"/>
+    <link rel="stylesheet" href="{% static 'css/format_exit.css' %}"/>
     <meta charset="UTF-8">
-    <title>Форма 13</title>
+    <title>Форма Т-13: {{ full_name }}</title>
+    <style>
+        /* Кнопки навигации */
+        .navigation-buttons {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+        .profile_table_button, .profile_table_button_exit {
+            display: inline-block;
+            padding: 10px 20px;
+            margin-left: 10px;
+            text-decoration: none;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+
+        
+        /* Таблица */
+        table {
+            border-collapse: collapse;
+            margin-top: 60px;
+            width: 100%;
+            font-size: 11px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 3px;
+            text-align: center;
+            min-width: 25px;
+            height: 25px;
+        }
+        .employee-name {
+            text-align: left;
+            font-size: 10px;
+            line-height: 1.1;
+            max-width: 120px;
+        }
+        .total-cell {
+            background-color: #e8f4fd;
+            font-weight: bold;
+        }
+        .notes {
+            margin-top: 20px;
+            padding: 10px;
+            background-color: #f9f9f9;
+            font-size: 12px;
+        }
+    </style>
 </head>
 <body>
-    <h1>Форма 13</h1>
+    <!-- Кнопки навигации -->
+
+        <a class="profile_table_button" href="{% url 'show_profile' %}">Назад</a>
+        <a class="profile_table_button_exit" href="{% url 'custom_logout' %}">Выход</a>
+
+
+    <h1>Форма Т-13: {{ full_name }}</h1>
+    <p><strong>Должность:</strong> {{ pos }} | <strong>Отдел:</strong> {{ dep }}</p>
+    
     <table>
         <thead>
-
             <tr>
-                <th rowspan="6">№ по<br>порядку</th>
-                <th rowspan="6">Фамилия, инициалы,<br>должность (специальность,<br>профессия)</th>
-                <th rowspan="6">Табельный<br>номер</th>
-                <th colspan="16">Отметка о явках и неявках на работу по числам месяца</th>
-                <th colspan="2">Отработано за </th>
-                <th colspan="6">Данные для начисления зп</th>
-                <th colspan="4" rowspan="2">Неявки по причинам</th>
-
-            </tr>
-            <tr>
-                <th rowspan="3">1</th>
-                <th rowspan="3">2</th>
-                <th rowspan="3">3</th>
-                <th rowspan="3">4</th>
-                <th rowspan="3">5</th>
-                <th rowspan="3">6</th>
-                <th rowspan="3">7</th>
-                <th rowspan="3">8</th>
-                <th rowspan="3">9</th>
-                <th rowspan="3">10</th>
-                <th rowspan="3">11</th>
-                <th rowspan="3">12</th>
-                <th rowspan="3">13</th>
-                <th rowspan="3">14</th>
-                <th rowspan="3">15</th>
+                <th rowspan="3">№</th>
+                <th rowspan="3">ФИО, должность</th>
+                <th rowspan="3">Таб. №</th>
+                <th colspan="16">Дни месяца (1-15)</th>
                 <th rowspan="3">X</th>
-                <th rowspan="3">Половину месяца(I, II)</th>
-                <th rowspan="3" >Месяц</th>
-                <th colspan="6" >Код вида оплаты</th>
+                <th rowspan="3">I половина</th>
+                <th rowspan="3">Месяц</th>
+                <th colspan="6">Код оплаты</th>
+                <th colspan="4" rowspan="2">Причины неявок</th>
             </tr>
             <tr>
-                <th colspan="6">     </th>
-                <th rowspan="4">код</th>
-                <th rowspan="4">дни(часы)</th>
-                <th rowspan="4">код</th>
-                <th rowspan="4">дни(часы)</th>
+                <th colspan="16"> </th>
+                <th colspan="6">Корр. счет</th>
             </tr>
             <tr>
-                <th colspan="6">Корреспондентсикй счет</th>
+                <!-- Дни 1-15 -->
+                {% for day in "123456789101112131415" %}
+                    <th>{{ day }}</th>
+                {% endfor %}
+                <th>дни</th>
+                <th>часы</th>
+                <th>код</th>
+                <th>счет</th>
+                <th>дни/часы</th>
+                <th>код</th>
+                <th>счет</th>
+                <th>дни/часы</th>
+                <th>код</th>
+                <th>дни/часы</th>
+                <th>код</th>
+                <th>дни/часы</th>
             </tr>
-            <tr>
-                <th rowspan="2">16</th>
-                <th rowspan="2">17</th>
-                <th rowspan="2">18</th>
-                <th rowspan="2">19</th>
-                <th rowspan="2">20</th>
-                <th rowspan="2">21</th>
-                <th rowspan="2">22</th>
-                <th rowspan="2">23</th>
-                <th rowspan="2">24</th>
-                <th rowspan="2">25</th>
-                <th rowspan="2">26</th>
-                <th rowspan="2">27</th>
-                <th rowspan="2">28</th>
-                <th rowspan="2">29</th>
-                <th rowspan="2">30</th>
-                <th rowspan="2">31</th>
-                <th colspan="2">дни</th>
-                <th colspan="6"></th>
-            </tr>
-            <tr>
-                <th colspan="2">часы</th>
-                <th >код вида оплаты</th>
-                <th >кор<br>респонди<br>рующий<br>счет</th>
-                <th >дни(часы)</th>
-                <th >код вида оплаты</th>
-                <th >кор<br>респонди<br>рующий<br>счет</th>
-                <th >дни(часы)</th>
-            </tr>
-            <tr>
-                <th>1</th>
-                <th>2</th>
-                <th>3</th>
-                <th colspan="16">4</th>
-                <th>5</th>
-                <th>6</th>
-                <th>7</th>
-                <th>8</th>
-                <th>9</th>
-                <th>7</th>
-                <th>8</th>
-                <th>9</th>
-                <th>10</th>
-                <th>11</th>
-                <th>12</th>
-                <th>13</th>
-            </tr>
-
         </thead>
+        
         <tbody>
-             <tr>
-                <td rowspan="5">1</td>
-                <td class="employee-name" rowspan="4">{{full_name}}<br>{{pos}}<br>{{dep}}</td>
+            <!-- Строка с днями 1-15 -->
+            <tr>
+                <td rowspan="4">1</td>
+                <td class="employee-name" rowspan="4">
+                    {{ full_name }}<br>{{ pos }}<br>{{ dep }}
+                </td>
                 <td rowspan="4">---</td>
-                {% for elem in profiles16%}
-                        <td>{{elem.workday_day}}</td>
-                {% endfor%}
-                <td>
-                    ~
-                </td>
-                <td>{{w_day_first}}</td>
-                <td rowspan="2">{{total_w_day}}</td>
+                
+                <!-- Статусы дней 1-15 -->
+                {% for day in profiles16 %}
+                    <td>{{ day.workday_day|default:"" }}</td>
+                {% endfor %}
+                
+                <td>~</td>
+                <td class="total-cell">{{ w_day_first }}</td>
+                <td rowspan="2" class="total-cell">{{ total_w_day }}</td>
                 <td rowspan="4"></td>
-                 <td rowspan="4"></td>
-                 <td rowspan="4"></td>
-                 <td rowspan="4"></td>
-                 <td rowspan="4"></td>
                 <td rowspan="4"></td>
-                 <td>M</td>
-                <td>{{m_day}}</td>
-                 <td>V</td>
-                <td>{{v_day}}</td>
+                <td rowspan="4"></td>
+                <td rowspan="4"></td>
+                <td rowspan="4"></td>
+                <td rowspan="4"></td>
+                
+                <!-- Причины неявок (первые две) -->
+                <td>M</td>
+                <td>{{ m_day }}</td>
+                <td>V</td>
+                <td>{{ v_day }}</td>
             </tr>
+            
+            <!-- Часы для дней 1-15 -->
             <tr>
-                {% for elem in w_hours_15%}
-                    <td>{{elem}}</td>
-                {% endfor%}
-                <td>
-                    ~
-                </td>
-                <td>{{w_time_first}}</td>
+                {% for hours in w_hours_15 %}
+                    <td>{{ hours }}</td>
+                {% endfor %}
+                <td>~</td>
+                <td class="total-cell">{{ w_time_first }}</td>
+                
+                <!-- Причины неявок (следующие две) -->
                 <td>S</td>
-                <td >{{s_day}}</td>
-                <td >K</td>
-                <td >{{k_day}}</td>
+                <td>{{ s_day }}</td>
+                <td>K</td>
+                <td>{{ k_day }}</td>
             </tr>
+            
+            <!-- Строка с днями 16-31 -->
             <tr>
-                {% for elem in profiles32 %}
-                        <td>{{elem.workday_day}}</td>
-                {% endfor%}
-                <td>{{w_day_second}}</td>
-                <td rowspan="2">{{total_w_time}}</td>
-                <td >О</td>
-                <td >{{o_day}}</td>
-                <td >Z</td>
-                <td >{{z_day}}</td>
+                <!-- Статусы дней 16-31 -->
+                {% for day in profiles32 %}
+                    <td>{{ day.workday_day|default:"" }}</td>
+                {% endfor %}
+                
+                <td class="total-cell">{{ w_day_second }}</td>
+                <td rowspan="2" class="total-cell">{{ total_w_time }}</td>
+                
+                <!-- Причины неявок (следующие две) -->
+                <td>O</td>
+                <td>{{ o_day }}</td>
+                <td>Z</td>
+                <td>{{ z_day }}</td>
             </tr>
+            
+            <!-- Часы для дней 16-31 -->
             <tr>
-                {% for elem in w_hours_31 %}
-                        <td>{{elem}}</td>
-                {% endfor%}
-                <td>{{w_time_second}}</td>
+                {% for hours in w_hours_31 %}
+                    <td>{{ hours }}</td>
+                {% endfor %}
+                <td class="total-cell">{{ w_time_second }}</td>
+                
+                <!-- Причины неявок (последние две) -->
                 <td>F</td>
-                <td>{{f_day}}</td>
+                <td>{{ f_day }}</td>
                 <td>H</td>
-                <td>{{h_day}}</td>
+                <td>{{ h_day }}</td>
             </tr>
-            </tr>
-
         </tbody>
     </table>
+    
     <div class="notes">
+        <h4>Условные обозначения:</h4>
+        <p><strong>W</strong> - Рабочий | <strong>H</strong> - Выходной | <strong>F</strong> - Праздник</p>
+        <p><strong>V</strong> - Отпуск | <strong>M</strong> - Больничный | <strong>S</strong> - Пропуск</p>
+        <p><strong>K</strong> - Командировка | <strong>Z</strong> - Забастовка | <strong>O</strong> - Отгул</p>
+        <p><em>Пустая ячейка</em> - Нет данных за этот день</p>
+        <p><strong>X</strong> - Разделитель между половинами месяца</p>
     </div>
 </body>
 </html>

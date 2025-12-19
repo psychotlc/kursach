@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Employee, Workday, Attendance
+from .models import Employee, Workday, Attendance, Department
 
 
 @admin.register(Employee)
@@ -24,3 +24,9 @@ class AttendanceAdmin(admin.ModelAdmin):
     search_fields = ('employee', 'workday_d', 'status_day',)
     list_editable = ('check_in', 'check_out', 'status_day', 'hours')
     list_display_links = None
+
+@admin.register(Department)
+class DepartmentAdmin(admin.ModelAdmin):
+    list_display = ('name', 'code', 'id')
+    search_fields = ('name', 'code')
+    ordering = ('name',)
