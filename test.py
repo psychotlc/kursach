@@ -155,9 +155,9 @@ def analyse():
 import cv2
 import time
 
-RTSP_URL = "rtsp://192.168.137.2:554/live/1"
+RTSP_URL = "rtsp://192.168.29.2:554/live/1"
 OUT_FILE = "runtime/snapshot2.jpg"
-FPS = 1.0   # сколько кадров в секунду сохранять
+FPS = 2.0   # сколько кадров в секунду сохранять
 
 cap = cv2.VideoCapture(RTSP_URL, cv2.CAP_FFMPEG)
 
@@ -183,7 +183,7 @@ while True:
         ret, frame = cap.read()
         if not ret:
             print("Кадр не получен")
-            time.sleep(0.1)
+            
             continue
 
         cv2.imwrite(OUT_FILE, frame)
@@ -192,5 +192,5 @@ while True:
         analyse()
     
     else:
-        time.sleep(0.005)
+        pass
 

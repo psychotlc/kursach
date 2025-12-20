@@ -443,70 +443,63 @@ def show_profile_director(request):
 
 from .models import Employee, Department, Workday, Attendance
 from .forms import AddEmployeeForm  # Импортируем обновленную форму
-
+from .decorators import hr_manager_required
+# tracksys/tasks/views.py
 @csrf_exempt
-@user_passes_test(lambda u: u.username=='Michael_Smith' or u.is_superuser, login_url='login_view')
 def add_user(request):
-    # Проверим, есть ли отделы в базе
     departments_exist = Department.objects.exists()
     
     if request.method == 'POST':
+        # НЕ передаём request в форму - это вызывает ошибку
         form = AddEmployeeForm(request.POST)
         
         if form.is_valid():
-            # Получаем данные из формы
-            full_name = form.cleaned_data['full_name']
-            password = form.cleaned_data['password']
-            email = form.cleaned_data['email']
-            department = form.cleaned_data['department']  # Это теперь объект Department
-            
-            # 1. Создаем пользователя Django
             try:
-                new_user = User.objects.create_user(
-                    username=full_name,  # Можно использовать email как username
-                    password=password,
-                    email=email
-                )
-            except Exception as e:
-                # Если ошибка при создании пользователя
-                form.add_error(None, f'Ошибка создания пользователя: {str(e)}')
-                return render(request, 'profile/add_profile.html', {
-                    'form': form,
-                    'departments_exist': departments_exist
-                })
-            
-            # 2. Сохраняем сотрудника с привязкой к отделу
-            emp = form.save(commit=False)
-            emp.user = new_user
-            emp.department = department  # Уже объект Department
-            emp.save()
-            
-            # 3. Создаем записи посещаемости (ваш существующий код)
-            workdays = Workday.objects.all()
-            attendance_context = []
-            
-            for workday in workdays:
-                if workday.status == 'H' or workday.status == 'F':
-                    attendance_context.append(Attendance(
-                        employee_id=emp.id,
-                        workday_d_id=workday.id,
-                        check_in='00:00:00',
-                        check_out='00:00:00',
-                        status_day=workday.status
-                    ))
+                # Сохраняем сотрудника (форма создаст User и UserProfile)
+                employee = form.save()
+                
+                # Создаём записи посещаемости
+                workdays = Workday.objects.all()
+                attendance_context = []
+                
+                for workday in workdays:
+                    if workday.status in ['H', 'F']:
+                        attendance_context.append(Attendance(
+                            employee=employee,
+                            workday_d=workday,
+                            check_in='00:00:00',
+                            check_out='00:00:00',
+                            status_day=workday.status))
+                    else:
+                        attendance_context.append(Attendance(
+                            employee=employee,
+                            workday_d=workday,
+                            check_in='00:10:00',
+                            check_out='00:18:00',
+                            status_day='S'))
+                
+                Attendance.objects.bulk_create(attendance_context)
+                
+                # Проверяем, какая роль сохранилась
+                if hasattr(employee.user, 'profile'):
+                    role_display = employee.user.profile.get_role_display()
+                    print(f"✅ Создан сотрудник: {employee.full_name} с ролью: {role_display}")
                 else:
-                    attendance_context.append(Attendance(
-                        employee_id=emp.id,
-                        workday_d_id=workday.id,
-                        check_in='00:10:00',
-                        check_out='00:18:00',
-                        status_day='S'
-                    ))
-            
-            Attendance.objects.bulk_create(attendance_context)
-            return redirect('show_profile')
+                    print(f"⚠ Создан сотрудник: {employee.full_name} но профиль не создан!")
+                
+                messages.success(request, f'Сотрудник {employee.full_name} добавлен')
+                return redirect('show_profile')
+                
+            except Exception as e:
+                # Если ошибка - удаляем созданного пользователя
+                if 'employee' in locals() and employee.user:
+                    employee.user.delete()
+                
+                form.add_error(None, f'Ошибка при создании: {str(e)}')
+                print(f"Ошибка при создании сотрудника: {e}")
     
     else:
+        # Просто создаём форму без параметров
         form = AddEmployeeForm()
     
     return render(request, 'profile/add_profile.html', {
@@ -1002,3 +995,87 @@ def single_form13(request, id):
 def index(request):
     login_view_url = reverse('login_view')
     return render(request, 'index.html', {'login_view_url': login_view_url})
+
+# tracksys/tasks/views.py
+from .decorators import department_head_required
+from django.db.models import Q
+from django.core.exceptions import PermissionDenied
+
+@department_head_required
+def department_dashboard(request):
+    """Дашборд для начальника отдела"""
+    if not hasattr(request.user, 'profile') or not request.user.profile.department:
+        raise PermissionDenied("Вы не назначены начальником отдела")
+    
+    department = request.user.profile.department
+    
+    # Получаем сотрудников отдела
+    employees = Employee.objects.filter(department=department)
+    
+    # Получаем посещаемость за текущий месяц
+    today = timezone.now().date()
+    first_day = date(today.year, today.month, 1)
+    
+    attendance_data = Attendance.objects.filter(
+        employee__department=department,
+        workday_d__date__gte=first_day,
+        workday_d__date__lte=today
+    ).select_related('employee', 'workday_d')
+    
+    # Статистика
+    total_employees = employees.count()
+    present_today = attendance_data.filter(
+        workday_d__date=today,
+        status_day='W'
+    ).count()
+    
+    on_vacation = attendance_data.filter(
+        status_day='V'
+    ).values('employee').distinct().count()
+    
+    on_sick_leave = attendance_data.filter(
+        status_day='M'
+    ).values('employee').distinct().count()
+    
+    context = {
+        'department': department,
+        'total_employees': total_employees,
+        'present_today': present_today,
+        'on_vacation': on_vacation,
+        'on_sick_leave': on_sick_leave,
+        'employees': employees[:10],  # Последние 10 сотрудников
+        'today': today,
+    }
+    
+    return render(request, 'profile/department_dashboard.html', context)
+
+@department_head_required
+def department_attendance(request, employee_id=None):
+    """Просмотр посещаемости отдела"""
+    if not hasattr(request.user, 'profile') or not request.user.profile.department:
+        raise PermissionDenied("Вы не назначены начальником отдела")
+    
+    department = request.user.profile.department
+    
+    if employee_id:
+        # Просмотр конкретного сотрудника
+        employee = get_object_or_404(Employee, id=employee_id, department=department)
+        # Используем существующую функцию single_form12
+        return single_form12(request, employee_id)
+    
+    # Список всех сотрудников отдела
+    employees = Employee.objects.filter(department=department)
+    
+    # Заявки на рассмотрении
+    pending_requests = Temp.objects.filter(
+        emp_id__employee__department=department,
+        stat_apl='На рассмотрении'
+    ).select_related('emp_id__employee')
+    
+    context = {
+        'department': department,
+        'employees': employees,
+        'pending_requests': pending_requests,
+    }
+    
+    return render(request, 'profile/department_attendance.html', context)
