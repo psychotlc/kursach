@@ -1,155 +1,186 @@
 # tracksys/tasks/face_attendance.py
-import sys
+from django.utils import timezone
+from datetime import datetime, time, timedelta
+from tasks.models import Employee, Attendance, Workday, AttendanceEvent
 import os
 
-# Добавляем Django в путь
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'tracksys.settings')
-
-import django
-django.setup()
-
-from tasks.models import Attendance, Employee, Workday
-from django.core.files import File
-from datetime import datetime, time, timedelta
-import json
-
-def update_attendance_from_recognition(employee_face_id=None, employee_id=None, photo_path=None, confidence=0.8):
+def update_attendance_from_recognition(employee_id, photo_path, confidence=0.9):
     """
-    Обновляет Attendance при распознавании лица.
-    Определяет приход/уход на основе времени и предыдущих записей.
+    Обновляет посещаемость и автоматически определяет статус дня
     """
     try:
         employee = Employee.objects.get(id=employee_id)
-    except Employee.DoesNotExist:
-        print(f"❌ Сотрудник с ID {employee_id} не найден")
-        return False, "employee_not_found"
-    
-    now = datetime.now()
-    today = now.date()
-
-
-    try:
-        if employee_face_id is not None:
-            # Ищем по face_id
-            employee = Employee.objects.get(face_id=employee_face_id)
-        elif employee_id is not None:
-            # Ищем по id
-            employee = Employee.objects.get(id=employee_id)
-        else:
-            print("❌ Не указан ID для поиска сотрудника")
-            return False, "no_id_provided"
-            
-    except Employee.DoesNotExist:
-        print(f"❌ Сотрудник не найден (face_id: {employee_face_id}, id: {employee_id})")
-        return False, "employee_not_found"
-    
-    # ... остальной код функции без изменений ...
-    
-    # Получаем или создаём Workday для сегодня
-    workday, created = Workday.objects.get_or_create(
-        date=today,
-        defaults={'status': 'W', 'description': f'Автосоздан {now}'}
-    )
-    
-    # Получаем или создаём запись Attendance на сегодня
-    attendance, att_created = Attendance.objects.get_or_create(
-        employee=employee,
-        workday_d=workday,
-        defaults={
-            'status_day': 'W',
-            'check_in': time(0, 0),
-            'check_out': time(0, 0),
-            'recognition_confidence': confidence
-        }
-    )
-    
-    # ОПРЕДЕЛЯЕМ: это приход или уход?
-    is_check_in = True  # По умолчанию считаем приходом
-    
-    # Логика определения:
-    # 1. Если прихода ещё не было - это приход
-    # 2. Если приход был, но ухода нет - это уход
-    # 3. Если уже есть и приход, и уход - определяем по времени суток
-    
-    if attendance.check_in and attendance.check_in != time(0, 0):
-        # Приход уже был
-        if attendance.check_out and attendance.check_out != time(0, 0):
-            # Уже есть и приход, и уход
-            # Определяем по времени: до 14:00 = приход, после = уход
-            is_check_in = now.hour < 14
-        else:
-            # Был приход, но не было ухода - это уход
-            is_check_in = False
-    else:
-        # Прихода не было - это приход
-        is_check_in = True
-    
-    # Сохраняем фото и время
-    try:
-        with open(photo_path, 'rb') as f:
-            if is_check_in:
-                # Сохраняем фото прихода
-                if not attendance.check_in_photo:
-                    attendance.check_in_photo.save(
-                        f"{employee_id}_check_in_{now.strftime('%H%M%S')}.jpg",
-                        File(f)
-                    )
-                    attendance.check_in = now.time()
-                    attendance.check_in_recognized_at = now
-                    event_type = "check_in"
-                    print(f"✅ Приход: {employee.full_name} в {now.time()}")
-                else:
-                    # Приход уже был, но обновляем время если нужно
-                    attendance.check_in = now.time()
-                    attendance.check_in_recognized_at = now
-                    event_type = "check_in_updated"
-                    print(f"🔄 Приход обновлён: {employee.full_name} в {now.time()}")
-            else:
-                # Сохраняем фото ухода
-                if not attendance.check_out_photo:
-                    attendance.check_out_photo.save(
-                        f"{employee_id}_check_out_{now.strftime('%H%M%S')}.jpg",
-                        File(f)
-                    )
-                    attendance.check_out = now.time()
-                    attendance.check_out_recognized_at = now
-                    event_type = "check_out"
-                    print(f"✅ Уход: {employee.full_name} в {now.time()}")
-                else:
-                    # Уход уже был, обновляем время
-                    attendance.check_out = now.time()
-                    attendance.check_out_recognized_at = now
-                    event_type = "check_out_updated"
-                    print(f"🔄 Уход обновлён: {employee.full_name} в {now.time()}")
+        current_datetime = timezone.now()
+        today = current_datetime.date()
         
-        # Обновляем уверенность распознавания
-        attendance.recognition_confidence = max(
-            attendance.recognition_confidence or 0,
-            confidence
+        # Проверяем, не выходной ли сегодня
+        if _is_weekend_or_holiday(today):
+            print(f"⚠ Сегодня выходной/праздничный ({today.strftime('%d.%m.%Y')})")
+            return False, "weekend"
+        
+        workday, created = Workday.objects.get_or_create(
+            date=today,
+            defaults={'status': 'W'}
         )
         
-        attendance.save()
+        attendance, created = Attendance.objects.get_or_create(
+            employee=employee,
+            workday_d=workday,
+            defaults={'status_day': 'W'}
+        )
         
-        # Рассчитываем отработанные часы
-        if attendance.check_in and attendance.check_out and attendance.check_in != time(0, 0) and attendance.check_out != time(0, 0):
-            # Автоматический расчёт часов
-            in_dt = datetime.combine(today, attendance.check_in)
-            out_dt = datetime.combine(today, attendance.check_out)
-            
-            if out_dt < in_dt:  # Ночная смена
-                out_dt += timedelta(days=1)
-            
-            diff = out_dt - in_dt
-            attendance.hours = int(diff.total_seconds() // 60)  # Сохраняем в минутах
-            attendance.save()
-            
-            hours_worked = diff.seconds // 3600
-            minutes_worked = (diff.seconds % 3600) // 60
-            print(f"📊 Отработано: {hours_worked} часов {minutes_worked} минут")
+        # Определяем тип события
+        last_event = AttendanceEvent.objects.filter(
+            attendance=attendance
+        ).order_by('-event_time').first()
         
-        return True, event_type
+        if not last_event or last_event.event_type == 'OUT':
+            event_type = 'IN'
+            attendance.status_day = 'W'
+            attendance.check_in = current_datetime.time()
+            attendance.check_in_recognized_at = current_datetime
+        else:
+            event_type = 'OUT'
+        
+        # Проверяем интервал (минимум 30 секунд между событиями)
+        if last_event:
+            time_diff = (current_datetime - last_event.event_time).total_seconds()
+            if time_diff < 30:
+                print(f"⚠ Слишком рано для новой отметки ({employee.full_name})")
+                return False, "too_soon"
+        
+        # Проверяем, не слишком ли рано/поздно для работы
+        if not _is_working_hours(current_datetime):
+            print(f"⚠ Вне рабочих часов ({current_datetime.strftime('%H:%M')})")
+            # Но все равно создаем событие
+            # return False, "non_working_hours"
+        
+        # Создаем событие
+        attendance_event = AttendanceEvent.objects.create(
+            attendance=attendance,
+            event_type=event_type,
+            event_time=current_datetime,
+            recognition_confidence=confidence
+        )
+        
+        # Обновляем основную запись и статус
+        _update_attendance_with_status(attendance, current_datetime)
+        
+        # Логируем результат
+        if event_type == 'IN':
+            print(f"✅ {employee.full_name} начал работу в {current_datetime.strftime('%H:%M:%S')}")
+        else:
+            print(f"✅ {employee.full_name} закончил работу в {current_datetime.strftime('%H:%M:%S')}")
+            print(f"📊 Статус дня: {attendance.get_status_day_display()}")
+        
+        return True, event_type.lower()
         
     except Exception as e:
-        print(f"❌ Ошибка сохранения: {e}")
-        return False, f"save_error: {str(e)}"
+        print(f"❌ Ошибка: {e}")
+        return False, "error"
+
+def _update_attendance_with_status(attendance, current_datetime):
+    """Обновляет посещаемость и определяет статус"""
+    events = AttendanceEvent.objects.filter(
+        attendance=attendance
+    ).order_by('event_time')
+    
+    if not events.exists():
+        return
+    
+    # Обновляем время
+    first_event = events.first()
+    last_event = events.last()
+    
+    attendance.check_in = first_event.event_time.time()
+    attendance.check_in_recognized_at = first_event.event_time
+    
+    if last_event.event_type == 'OUT':
+        attendance.check_out = last_event.event_time.time()
+        attendance.check_out_recognized_at = last_event.event_time
+    
+    # Рассчитываем время
+    total_minutes = _calculate_total_work_minutes(events)
+    attendance.hours = total_minutes
+    
+    # Определяем статус на основе времени и других факторов
+    attendance.status_day = _determine_day_status(
+        attendance, 
+        total_minutes, 
+        current_datetime.date()
+    )
+    
+    attendance.save()
+
+def _calculate_total_work_minutes(events):
+    """Рассчитывает общее рабочее время в минутах"""
+    total_minutes = 0
+    in_time = None
+    
+    for event in events:
+        if event.event_type == 'IN':
+            in_time = event.event_time
+        elif event.event_type == 'OUT' and in_time:
+            diff = (event.event_time - in_time).total_seconds()
+            total_minutes += int(diff // 60)
+            in_time = None
+    
+    return total_minutes
+
+def _determine_day_status(attendance, total_minutes, date):
+    """Определяет статус дня на основе различных факторов"""
+    
+    # Минимальное рабочее время для полного дня (например, 6 часов)
+    MIN_WORK_HOURS = 6 * 60  # в минутах
+    
+    # Если есть и приход и уход
+    if attendance.check_in and attendance.check_out:
+        # Проверяем рабочее время
+        if total_minutes >= MIN_WORK_HOURS:
+            return 'W'  # Полный рабочий день
+        elif total_minutes > 0:
+            return 'O'  # Отгул или неполный день
+        else:
+            return 'S'  # Прогул (не работал вообще)
+    
+    # Только приход (еще не ушел)
+    elif attendance.check_in and not attendance.check_out:
+        # Проверяем время прихода
+        check_in_time = attendance.check_in
+        
+        # Если опоздал (после 10:00)
+        if check_in_time.hour >= 10 and check_in_time.minute > 0:
+            return 'L'  # Можно добавить новый статус 'L' для опозданий
+        else:
+            return 'W'  # Пока считаем рабочим
+    
+    # Только уход (странная ситуация)
+    elif not attendance.check_in and attendance.check_out:
+        return 'S'  # Прогул - не было прихода
+    
+    # Нет отметок
+    else:
+        # Проверяем по расписанию сотрудника
+        # Можно добавить логику проверки графика
+        return 'W'  # По умолчанию рабочий день
+
+def _is_weekend_or_holiday(date):
+    """Проверяет, является ли день выходным или праздничным"""
+    # Выходные (суббота=5, воскресенье=6)
+    if date.weekday() >= 5:
+        return True
+    
+    # Здесь можно добавить проверку праздников
+    # Например, из таблицы праздников в БД
+    
+    return False
+
+def _is_working_hours(datetime_obj):
+    """Проверяет, рабочие ли сейчас часы"""
+    hour = datetime_obj.hour
+    
+    # Стандартные рабочие часы: 8:00 - 20:00
+    if 8 <= hour < 20:
+        return True
+    
+    return False

@@ -106,30 +106,25 @@ class Employee(models.Model):
         null=True, 
         blank=True
     )
-    face_id = models.PositiveSmallIntegerField(null=True, default=0, unique=True, verbose_name='Face ID')
-    
-    # НОВОЕ ПОЛЕ: путь к фото для распознавания
-    face_photo = models.ImageField(
-        upload_to='employee_faces/',
-        verbose_name='Фото лица',
-        blank=True,
-        null=True,
-        help_text='Фото для распознавания лица (рекомендуется 300x300)'
+    face_id = models.PositiveSmallIntegerField(
+        null=True, 
+        default=0, 
+        verbose_name='Face ID'
     )
     
-    # НОВОЕ ПОЛЕ: кодировка лица в JSON
-    face_encoding = models.TextField(
-        verbose_name='Face Encoding',
+    # ТОЛЬКО путь к фото, НЕТ face_encoding в БД
+    face_photo_path = models.CharField(
+        max_length=500,
+        verbose_name='Путь к фото',
         blank=True,
         null=True,
-        help_text='Векторное представление лица (JSON)'
+        help_text='Относительный путь к файлу фото (например: etalon/0.jpg)'
     )
     
-    # НОВОЕ ПОЛЕ: дата обновления кодировки
-    face_encoding_updated = models.DateTimeField(
-        verbose_name='Дата обновления кодировки',
-        blank=True,
-        null=True
+    # Флаг активности (для временного отключения)
+    face_active = models.BooleanField(
+        default=True,
+        verbose_name='Активен для распознавания'
     )
     
     user_profile = models.ForeignKey(
@@ -147,128 +142,46 @@ class Employee(models.Model):
     def __str__(self):
         return self.full_name
     
-    def generate_face_encoding(self):
-        """Генерирует и сохраняет кодировку лица"""
-        if not self.face_photo:
-            return False
+    def get_absolute_photo_path(self):
+        """Возвращает абсолютный путь к фото"""
+        import os
+        from django.conf import settings
         
+        if not self.face_photo_path:
+            return None
+        
+        # Можно использовать BASE_DIR или MEDIA_ROOT в зависимости от настроек
+        return os.path.join(settings.BASE_DIR, self.face_photo_path)
+    
+    def generate_encoding(self):
+        """Генерирует энкодинг на лету (не сохраняет в БД)"""
         import face_recognition
         import json
-        import numpy as np
-        from django.utils import timezone
+        import os
+        
+        photo_path = self.get_absolute_photo_path()
+        
+        if not photo_path or not os.path.exists(photo_path):
+            return None
         
         try:
-            # Загружаем фото
-            image = face_recognition.load_image_file(self.face_photo.path)
-            
-            # Находим лица
+            image = face_recognition.load_image_file(photo_path)
             face_locations = face_recognition.face_locations(image)
             
             if not face_locations:
-                print(f"Не найдено лиц на фото сотрудника {self.id}")
-                return False
+                return None
             
-            # Берем первое найденное лицо
-            face_encodings = face_recognition.face_encodings(
-                image, 
-                [face_locations[0]]
-            )
+            face_encodings = face_recognition.face_encodings(image, [face_locations[0]])
             
             if not face_encodings:
-                print(f"Не удалось создать кодировку для сотрудника {self.id}")
-                return False
+                return None
             
-            # Конвертируем numpy array в JSON
-            encoding_array = face_encodings[0].tolist()
-            self.face_encoding = json.dumps(encoding_array)
-            self.face_encoding_updated = timezone.now()
-            self.save()
-            
-            # Обновляем файлы в папке etalon
-            self.update_etalon_files()
-            
-            return True
+            return face_encodings[0]
             
         except Exception as e:
-            print(f"Ошибка генерации кодировки: {e}")
-            return False
-    
-    def update_etalon_files(self):
-        """Обновляет файлы в папке etalon"""
-        import os
-        import shutil
+            print(f"Ошибка генерации энкодинга: {e}")
+            return None
         
-        etalon_dir = "etalon"
-        os.makedirs(etalon_dir, exist_ok=True)
-        
-        # 1. Копируем фото как face_id.jpg
-        if self.face_photo and self.face_id is not None:
-            etalon_photo = os.path.join(etalon_dir, f"{self.face_id}.jpg")
-            
-            try:
-                shutil.copy2(self.face_photo.path, etalon_photo)
-                print(f"Фото скопировано: {etalon_photo}")
-            except Exception as e:
-                print(f"Ошибка копирования фото: {e}")
-        
-        # 2. Обновляем names.txt
-        self.update_names_file()
-        
-        # 3. Обновляем кэш кодировок
-        self.update_encodings_cache()
-    
-    def update_names_file(self):
-        """Обновляет файл names.txt с именами"""
-        import os
-        
-        etalon_dir = "etalon"
-        names_file = os.path.join(etalon_dir, "names.txt")
-        
-        # Получаем всех сотрудников с face_id, отсортированных по face_id
-        employees = Employee.objects.exclude(
-            face_id__isnull=True
-        ).order_by('face_id')
-        
-        with open(names_file, 'w', encoding='utf-8') as f:
-            for emp in employees:
-                f.write(f"{emp.full_name}\n")
-        
-        print(f"Обновлён {names_file}: {employees.count()} сотрудников")
-    
-    def update_encodings_cache(self):
-        """Создаёт кэш всех кодировок в JSON файле"""
-        import json
-        import os
-        
-        etalon_dir = "etalon"
-        cache_file = os.path.join(etalon_dir, "encodings_cache.json")
-        
-        employees = Employee.objects.exclude(
-            face_encoding__isnull=True
-        ).exclude(
-            face_id__isnull=True
-        ).order_by('face_id')
-        
-        encodings_cache = []
-        
-        for emp in employees:
-            try:
-                if emp.face_encoding:
-                    encoding = json.loads(emp.face_encoding)
-                    encodings_cache.append({
-                        'face_id': emp.face_id,
-                        'employee_id': emp.id,
-                        'name': emp.full_name,
-                        'encoding': encoding
-                    })
-            except:
-                continue
-        
-        with open(cache_file, 'w', encoding='utf-8') as f:
-            json.dump(encodings_cache, f, ensure_ascii=False, indent=2)
-        
-        print(f"Кэш кодировок обновлён: {len(encodings_cache)} записей")
-
 class Attendance(models.Model):
     def attendance_photo_path(instance, filename):
         """
@@ -414,6 +327,191 @@ class Attendance(models.Model):
             'Z': '#f5c6cb',  # розовый
         }
         return colors.get(self.status_day, '#ffffff')
+    
+    def save(self, *args, **kwargs):
+        """Переопределяем save для автоматического определения статуса дня"""
+        self._auto_determine_status_day()
+        super().save(*args, **kwargs)
+    
+    def _auto_determine_status_day(self):
+        """Автоматически определяет статус дня на основе данных"""
+        if self.check_in is None and self.check_out is None:
+            # Нет отметок - возможно, прогул или выходной
+            # По умолчанию оставляем 'W' (Рабочий), может быть изменен вручную
+            pass
+        elif self.check_in and self.check_out:
+            # Есть и приход и уход
+            if self.check_in == self.check_out:
+                self.status_day = 'S'  # Прогул - одинаковое время
+            else:
+                self.status_day = 'W'  # Рабочий день
+        elif self.check_in and not self.check_out:
+            # Только приход - возможно, еще не ушел
+            self.status_day = 'W'  # Пока считаем рабочим
+        elif not self.check_in and self.check_out:
+            # Только уход - странная ситуация
+            self.status_day = 'S'  # Прогул - не было прихода
+    
+    def mark_as_absent(self):
+        """Отметить как отсутствие (прогул)"""
+        self.status_day = 'S'
+        self.save()
+    
+    def mark_as_holiday(self):
+        """Отметить как праздничный/выходной"""
+        self.status_day = 'H'
+        self.save()
+    
+    def mark_as_vacation(self):
+        """Отметить как отпуск"""
+        self.status_day = 'V'
+        self.save()
+    
+    def _calculate_total_hours(self):
+        """Рассчитывает общее отработанное время в минутах на основе событий"""
+        if hasattr(self, 'events'):
+            total_minutes = 0
+            in_time = None
+            
+            for event in self.events.all().order_by('event_time'):
+                if event.event_type == 'IN':
+                    in_time = event.event_time
+                elif event.event_type == 'OUT' and in_time:
+                    out_time = event.event_time
+                    # Проверяем, что выход был после входа
+                    if out_time > in_time:
+                        diff = out_time - in_time
+                        total_minutes += int(diff.total_seconds() // 60)
+                    in_time = None
+            
+            self.hours = total_minutes
+        else:
+            # Старая логика для обратной совместимости
+            if self.check_in and self.check_out:
+                from datetime import datetime, timedelta
+                try:
+                    in_dt = datetime.combine(self.workday_d.date, self.check_in)
+                    out_dt = datetime.combine(self.workday_d.date, self.check_out)
+                    
+                    if out_dt < in_dt:
+                        out_dt += timedelta(days=1)
+                    
+                    diff = out_dt - in_dt
+                    self.hours = int(diff.total_seconds() // 60)
+                except Exception as e:
+                    print(f"Ошибка расчёта часов: {e}")
+                    self.hours = 0
+    
+    def get_work_periods(self):
+        """Возвращает список рабочих периодов"""
+        periods = []
+        in_time = None
+        
+        for event in self.events.all().order_by('event_time'):
+            if event.event_type == 'IN' and in_time is None:
+                in_time = event.event_time
+            elif event.event_type == 'OUT' and in_time is not None:
+                periods.append({
+                    'in': in_time,
+                    'out': event.event_time,
+                    'duration': (event.event_time - in_time).total_seconds() // 60
+                })
+                in_time = None
+        
+        return periods
+    
+    def get_detailed_hours_display(self):
+        """Возвращает детализированную информацию о рабочем времени"""
+        periods = self.get_work_periods()
+        if not periods:
+            return "Нет рабочих периодов"
+        
+        result = []
+        total_minutes = 0
+        
+        for i, period in enumerate(periods, 1):
+            hours = period['duration'] // 60
+            minutes = period['duration'] % 60
+            total_minutes += period['duration']
+            
+            result.append(
+                f"{i}. {period['in'].strftime('%H:%M')} - {period['out'].strftime('%H:%M')}: "
+                f"{hours} ч {minutes} мин"
+            )
+        
+        total_hours = total_minutes // 60
+        total_minutes_remainder = total_minutes % 60
+        result.append(f"ИТОГО: {total_hours} ч {total_minutes_remainder} мин")
+        
+        return "\n".join(result)
+
+# Добавьте эту модель в models.py после Attendance
+
+class AttendanceEvent(models.Model):
+    """Модель для учета каждого события входа/выхода"""
+    EVENT_TYPES = [
+        ('IN', 'Вход'),
+        ('OUT', 'Выход'),
+    ]
+    
+    attendance = models.ForeignKey(
+        Attendance,
+        on_delete=models.CASCADE,
+        related_name='events',
+        verbose_name='Посещаемость'
+    )
+    event_type = models.CharField(
+        max_length=3,
+        choices=EVENT_TYPES,
+        verbose_name='Тип события'
+    )
+    event_time = models.DateTimeField(
+        verbose_name='Время события'
+    )
+    recognition_confidence = models.FloatField(
+        verbose_name='Уверенность распознавания',
+        default=0.9,
+        help_text='Уверенность алгоритма в распознавании (0.0-1.0)'
+    )
+    photo_in = models.ImageField(
+        upload_to='attendance/events/in/',
+        verbose_name='Фото при входе',
+        blank=True,
+        null=True,
+        max_length=500
+    )
+    photo_out = models.ImageField(
+        upload_to='attendance/events/out/',
+        verbose_name='Фото при выходе',
+        blank=True,
+        null=True,
+        max_length=500
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name='Дата создания'
+    )
+    
+    class Meta:
+        verbose_name = 'Событие посещаемости'
+        verbose_name_plural = 'События посещаемости'
+        ordering = ['event_time']
+        indexes = [
+            models.Index(fields=['attendance', 'event_time']),
+        ]
+    
+    def __str__(self):
+        return f"{self.get_event_type_display()} - {self.event_time.strftime('%H:%M:%S')}"
+    
+    @property
+    def photo(self):
+        """Возвращает соответствующее фото"""
+        return self.photo_in if self.event_type == 'IN' else self.photo_out
+    
+    def get_event_display(self):
+        """Возвращает отображаемое название события"""
+        return f"{self.get_event_type_display()} в {self.event_time.strftime('%H:%M:%S')}"
+    
 
 class Temp(models.Model):
     emp_id = models.ForeignKey(User, on_delete=models.CASCADE)

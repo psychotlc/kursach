@@ -597,6 +597,201 @@ def delete_profile(request, id):
 
 
 
+# def single_form12(request, id):
+#     # 1. Получаем базовые данные
+#     days_range = list(range(1, 32))  # [1, 2, 3, ..., 31]
+
+#     try:
+#         employee = Employee.objects.get(pk=id)
+#     except Employee.DoesNotExist:
+#         return render(request, 'profile/error_template.html', {
+#             'message': f'Сотрудник с ID {id} не найден'
+#         })
+    
+#     # 2. Получаем данные за текущий месяц
+#     today = timezone.now().date()
+#     first_day = date(today.year, today.month, 1)
+    
+#     # 3. Получаем 31 день (или меньше, если месяц неполный)
+#     data = Attendance.objects.select_related('employee', 'workday_d') \
+#         .filter(employee__id=id, 
+#                 workday_d__date__gte=first_day,
+#                 workday_d__date__lte=today) \
+#         .values(
+#             'workday_d__date',
+#             'status_day',
+#             'check_in',
+#             'check_out'
+#         ) \
+#         .order_by('workday_d__date')
+    
+#     data_list = list(data)
+    
+#     # 4. Создаем список ровно из 31 элемента (даже если данных меньше)
+#     days_in_month = 31
+#     profiles = []
+    
+#     for day_num in range(1, days_in_month + 1):
+#         # Ищем запись для этого дня
+#         record_found = None
+#         for record in data_list:
+#             if record['workday_d__date'].day == day_num:
+#                 record_found = record
+#                 break
+        
+#         if record_found:
+#             profiles.append({
+#                 'workday_day': record_found['status_day'],
+#                 'date': record_found['workday_d__date'],
+#                 'check_in': record_found['check_in'],
+#                 'check_out': record_found['check_out']
+#             })
+#         else:
+#             # Если нет данных для этого дня
+#             profiles.append({
+#                 'workday_day': '',  # Пустая ячейка
+#                 'date': date(today.year, today.month, day_num) if day_num <= today.day else None,
+#                 'check_in': None,
+#                 'check_out': None
+#             })
+    
+#     # 5. Подсчет статистики (первая и вторая половины месяца)
+#     mid_point = 15  # 1-15 и 16-31 дни
+    
+#     counter_worked_days_first = sum(1 for p in profiles[:mid_point] if p['workday_day'] == 'W')
+#     counter_worked_days_second = sum(1 for p in profiles[mid_point:] if p['workday_day'] == 'W')
+    
+#     # 6. Подсчет остальных статусов
+#     status_counts = {}
+#     for record in data_list:
+#         status = record['status_day']
+#         status_counts[status] = status_counts.get(status, 0) + 1
+    
+#     counter_medical_days = status_counts.get('M', 0)
+#     counter_vocation_days = status_counts.get('V', 0)
+#     counter_skiped_days = status_counts.get('S', 0)
+#     counter_weekend_days = status_counts.get('H', 0)
+#     counter_festival_days = status_counts.get('F', 0)
+#     counter_buistrip_days = status_counts.get('K', 0)
+#     counter_zabastovka_days = status_counts.get('Z', 0)
+#     counter_otguly_days = status_counts.get('O', 0)
+    
+#     counter_missnes = counter_medical_days + counter_vocation_days + counter_skiped_days
+#     total_worked_days = counter_worked_days_first + counter_worked_days_second
+#     total_w_and_f_days = counter_weekend_days + counter_festival_days
+    
+#     # 7. Расчет рабочего времени
+#     def time_diff_in_hours_and_minutes(t_in, t_out):
+#         if not t_in or not t_out:
+#             return 0, 0
+        
+#         try:
+#             # Преобразуем время в секунды
+#             t_in_seconds = t_in.hour * 3600 + t_in.minute * 60 + t_in.second
+#             t_out_seconds = t_out.hour * 3600 + t_out.minute * 60 + t_out.second
+            
+#             # Если уход раньше прихода (ночная смена)
+#             if t_out_seconds < t_in_seconds:
+#                 t_out_seconds += 24 * 3600
+            
+#             total_seconds = t_out_seconds - t_in_seconds
+#             hours = total_seconds // 3600
+#             minutes = (total_seconds % 3600) // 60
+#             return hours, minutes
+#         except:
+#             return 0, 0
+    
+#     # 8. Расчет часов для каждого дня (31 день)
+#     working_hours = []
+#     non_working_statuses = ['V', 'H', 'C', 'M', 'S', 'F', '']
+    
+#     for day_data in profiles:
+#         status = day_data['workday_day']
+        
+#         if status in non_working_statuses or not day_data['check_in'] or not day_data['check_out']:
+#             hours, minutes = 0, 0
+#         else:
+#             hours, minutes = time_diff_in_hours_and_minutes(
+#                 day_data['check_in'], 
+#                 day_data['check_out']
+#             )
+        
+#         working_hours.append((hours, minutes))
+    
+#     # 9. Итоговые суммы времени
+#     def total_time(hours_list):
+#         total_seconds = sum([(h * 3600 + m * 60) for h, m in hours_list])
+#         total_hours = total_seconds // 3600
+#         total_minutes = (total_seconds % 3600) // 60
+#         return total_hours, total_minutes
+    
+#     total_first_part = total_time(working_hours[:mid_point])
+#     total_second_part = total_time(working_hours[mid_point:])
+#     total_worked_time = total_time(working_hours)
+    
+#     # 10. Форматирование данных для шаблона
+#     # Для шаблона: работаем с 31 элементом всегда
+#     # Вставляем итоги на позиции 15 и 31 (как в исходном шаблоне)
+    
+#     # Копируем profiles для шаблона (не изменяем оригинал)
+#     profiles_for_template = []
+#     for day_data in profiles:
+#         profiles_for_template.append({
+#             'workday_day': day_data['workday_day'],
+#             'date': day_data['date']
+#         })
+    
+#     # Вставляем итоги на нужные позиции (15 и 32 в 0-based индексах)
+#     # Шаблон ожидает на позиции 15 и 32 - числа (counter_worked_days_first/second)
+#     working_hours_for_template = []
+#     for hours, minutes in working_hours:
+#         if hours == 0 and minutes == 0:
+#             working_hours_for_template.append("0:00")
+#         else:
+#             working_hours_for_template.append(f"{hours}:{minutes:02d}")
+    
+#     # 11. Контекст для шаблона
+#     context = {
+#         # Основная информация
+#         'full_name': employee.full_name,
+#         'pos': employee.position,
+#         'dep': str(employee.department) if employee.department else '',
+        
+#         # Данные для таблицы (31 элемент)
+#         'profiles': profiles_for_template,
+#         'w_hours': working_hours_for_template,
+        
+#         # Статистика (числа для вставки на позиции 15 и 32)
+#         'counter_worked_days_first': counter_worked_days_first,
+#         'counter_worked_days_second': counter_worked_days_second,
+        
+#         # Итоговые суммы времени
+#         'total_first_part_str': f"{total_first_part[0]}:{total_first_part[1]:02d}",
+#         'total_second_part_str': f"{total_second_part[0]}:{total_second_part[1]:02d}",
+        
+#         # Общая статистика
+#         'total_w_day': total_worked_days,
+#         'total_w_time': f"{total_worked_time[0]}:{total_worked_time[1]:02d}",
+#         'total_mis': counter_missnes,
+#         'w_and_f_days': total_w_and_f_days,
+        
+#         # Статусы дней
+#         'm_day': counter_medical_days,
+#         'v_day': counter_vocation_days,
+#         's_day': counter_skiped_days,
+#         'o_day': counter_otguly_days,
+#         'z_day': counter_zabastovka_days,
+#         'k_day': counter_buistrip_days,
+#         'f_day': counter_festival_days,
+#         'days_range': days_range,
+#     }
+    
+#     return render(request, 'profile/get_profile.html', context=context)
+
+from django.utils import timezone
+from datetime import date, datetime, time, timedelta
+from tasks.models import Employee, Attendance, Workday
+
 def single_form12(request, id):
     # 1. Получаем базовые данные
     days_range = list(range(1, 32))  # [1, 2, 3, ..., 31]
@@ -621,7 +816,8 @@ def single_form12(request, id):
             'workday_d__date',
             'status_day',
             'check_in',
-            'check_out'
+            'check_out',
+            'hours'  # Добавляем поле hours
         ) \
         .order_by('workday_d__date')
     
@@ -632,27 +828,58 @@ def single_form12(request, id):
     profiles = []
     
     for day_num in range(1, days_in_month + 1):
+        # Проверяем, существует ли такой день в текущем месяце
+        try:
+            day_date = date(today.year, today.month, day_num)
+            day_exists = True
+        except ValueError:
+            # День не существует в этом месяце (например, 31 февраля)
+            day_date = None
+            day_exists = False
+        
         # Ищем запись для этого дня
         record_found = None
-        for record in data_list:
-            if record['workday_d__date'].day == day_num:
-                record_found = record
-                break
+        if day_exists:
+            for record in data_list:
+                if record['workday_d__date'] == day_date:
+                    record_found = record
+                    break
         
         if record_found:
+            # Форматируем время для отображения
+            check_in_display = None
+            check_out_display = None
+            hours_display = "0:00"
+            
+            if record_found['check_in']:
+                check_in_display = record_found['check_in'].strftime('%H:%M')
+            if record_found['check_out']:
+                check_out_display = record_found['check_out'].strftime('%H:%M')
+            
+            # Форматируем отработанные часы
+            if record_found['hours']:
+                total_minutes = record_found['hours']
+                hours = total_minutes // 60
+                minutes = total_minutes % 60
+                hours_display = f"{hours}:{minutes:02d}"
+            
             profiles.append({
                 'workday_day': record_found['status_day'],
                 'date': record_found['workday_d__date'],
-                'check_in': record_found['check_in'],
-                'check_out': record_found['check_out']
+                'check_in': check_in_display,
+                'check_out': check_out_display,
+                'hours': hours_display,
+                'hours_minutes': record_found.get('hours', 0)  # Сохраняем в минутах для расчетов
             })
         else:
             # Если нет данных для этого дня
             profiles.append({
                 'workday_day': '',  # Пустая ячейка
-                'date': date(today.year, today.month, day_num) if day_num <= today.day else None,
+                'date': day_date if day_exists else None,
                 'check_in': None,
-                'check_out': None
+                'check_out': None,
+                'hours': "0:00",
+                'hours_minutes': 0
             })
     
     # 5. Подсчет статистики (первая и вторая половины месяца)
@@ -680,75 +907,68 @@ def single_form12(request, id):
     total_worked_days = counter_worked_days_first + counter_worked_days_second
     total_w_and_f_days = counter_weekend_days + counter_festival_days
     
-    # 7. Расчет рабочего времени
-    def time_diff_in_hours_and_minutes(t_in, t_out):
-        if not t_in or not t_out:
-            return 0, 0
-        
-        try:
-            # Преобразуем время в секунды
-            t_in_seconds = t_in.hour * 3600 + t_in.minute * 60 + t_in.second
-            t_out_seconds = t_out.hour * 3600 + t_out.minute * 60 + t_out.second
-            
-            # Если уход раньше прихода (ночная смена)
-            if t_out_seconds < t_in_seconds:
-                t_out_seconds += 24 * 3600
-            
-            total_seconds = t_out_seconds - t_in_seconds
-            hours = total_seconds // 3600
-            minutes = (total_seconds % 3600) // 60
-            return hours, minutes
-        except:
-            return 0, 0
+    # 7. Расчет рабочего времени для каждого дня (уже есть в hours_display)
+    # Нет необходимости повторно считать, используем сохраненное значение
     
-    # 8. Расчет часов для каждого дня (31 день)
-    working_hours = []
-    non_working_statuses = ['V', 'H', 'C', 'M', 'S', 'F', '']
+    # 8. Итоговые суммы времени из уже рассчитанных часов
+    def sum_minutes_from_profiles(profile_list):
+        total_minutes = sum(p['hours_minutes'] for p in profile_list)
+        hours = total_minutes // 60
+        minutes = total_minutes % 60
+        return hours, minutes
     
-    for day_data in profiles:
-        status = day_data['workday_day']
-        
-        if status in non_working_statuses or not day_data['check_in'] or not day_data['check_out']:
-            hours, minutes = 0, 0
-        else:
-            hours, minutes = time_diff_in_hours_and_minutes(
-                day_data['check_in'], 
-                day_data['check_out']
-            )
-        
-        working_hours.append((hours, minutes))
+    total_first_part = sum_minutes_from_profiles(profiles[:mid_point])
+    total_second_part = sum_minutes_from_profiles(profiles[mid_point:])
+    total_worked_time = sum_minutes_from_profiles(profiles)
     
-    # 9. Итоговые суммы времени
-    def total_time(hours_list):
-        total_seconds = sum([(h * 3600 + m * 60) for h, m in hours_list])
-        total_hours = total_seconds // 3600
-        total_minutes = (total_seconds % 3600) // 60
-        return total_hours, total_minutes
-    
-    total_first_part = total_time(working_hours[:mid_point])
-    total_second_part = total_time(working_hours[mid_point:])
-    total_worked_time = total_time(working_hours)
-    
-    # 10. Форматирование данных для шаблона
-    # Для шаблона: работаем с 31 элементом всегда
-    # Вставляем итоги на позиции 15 и 31 (как в исходном шаблоне)
-    
-    # Копируем profiles для шаблона (не изменяем оригинал)
+    # 9. Форматирование данных для шаблона
     profiles_for_template = []
     for day_data in profiles:
+        # Получаем статус дня
+        status = day_data['workday_day']
+        status_display = ""
+        
+        # Преобразуем статус в читаемый формат
+        status_map = {
+            'W': 'Раб',
+            'H': 'Вых',
+            'F': 'Праз',
+            'S': 'Прог',
+            'M': 'Бол',
+            'V': 'Отп',
+            'O': 'Отг',
+            'K': 'Ком',
+            'Z': 'Заб',
+            'C': 'Н/О',
+            '': ''
+        }
+        
         profiles_for_template.append({
-            'workday_day': day_data['workday_day'],
-            'date': day_data['date']
+            'workday_day': status_map.get(status, ''),
+            'date': day_data['date'].day if day_data['date'] else '',
+            'check_in': day_data['check_in'] or '',
+            'check_out': day_data['check_out'] or '',
+            'hours': day_data['hours']  # Это уже отформатированная строка
         })
     
-    # Вставляем итоги на нужные позиции (15 и 32 в 0-based индексах)
-    # Шаблон ожидает на позиции 15 и 32 - числа (counter_worked_days_first/second)
-    working_hours_for_template = []
-    for hours, minutes in working_hours:
-        if hours == 0 and minutes == 0:
-            working_hours_for_template.append("0:00")
-        else:
-            working_hours_for_template.append(f"{hours}:{minutes:02d}")
+    # 10. Рассчитываем общее время по всем рабочим дням
+    # ВАЖНО: используем только дни со статусом 'W'
+    total_work_minutes = 0
+    for day_data in profiles:
+        if day_data['workday_day'] == 'W':
+            total_work_minutes += day_data['hours_minutes']
+    
+    total_work_hours = total_work_minutes // 60
+    total_work_minutes_remainder = total_work_minutes % 60
+    
+    # Рассчитываем среднее время работы в день
+    if total_worked_days > 0:
+        avg_minutes_per_day = total_work_minutes // total_worked_days
+        avg_hours_per_day = avg_minutes_per_day // 60
+        avg_minutes_per_day_remainder = avg_minutes_per_day % 60
+        avg_time_per_day = f"{avg_hours_per_day}:{avg_minutes_per_day_remainder:02d}"
+    else:
+        avg_time_per_day = "0:00"
     
     # 11. Контекст для шаблона
     context = {
@@ -756,22 +976,26 @@ def single_form12(request, id):
         'full_name': employee.full_name,
         'pos': employee.position,
         'dep': str(employee.department) if employee.department else '',
+        'employee_id': employee.id,
         
         # Данные для таблицы (31 элемент)
         'profiles': profiles_for_template,
-        'w_hours': working_hours_for_template,
+        'days_range': days_range,
+        
+        # Часы работы для каждого дня (уже в profiles_for_template['hours'])
         
         # Статистика (числа для вставки на позиции 15 и 32)
         'counter_worked_days_first': counter_worked_days_first,
         'counter_worked_days_second': counter_worked_days_second,
         
-        # Итоговые суммы времени
+        # Итоговые суммы времени (часы работы)
         'total_first_part_str': f"{total_first_part[0]}:{total_first_part[1]:02d}",
         'total_second_part_str': f"{total_second_part[0]}:{total_second_part[1]:02d}",
         
         # Общая статистика
         'total_w_day': total_worked_days,
-        'total_w_time': f"{total_worked_time[0]}:{total_worked_time[1]:02d}",
+        'total_w_time': f"{total_work_hours}:{total_work_minutes_remainder:02d}",  # Исправлено!
+        'avg_time_per_day': avg_time_per_day,
         'total_mis': counter_missnes,
         'w_and_f_days': total_w_and_f_days,
         
@@ -783,12 +1007,20 @@ def single_form12(request, id):
         'z_day': counter_zabastovka_days,
         'k_day': counter_buistrip_days,
         'f_day': counter_festival_days,
-        'days_range': days_range,
+        
+        # Текущий месяц и год для отображения
+        'current_month': today.strftime('%B'),
+        'current_year': today.year,
+        
+        # Итоговые часы по всем дням (для отдельного блока)
+        'total_hours_worked': {
+            'hours': total_work_hours,
+            'minutes': total_work_minutes_remainder,
+            'formatted': f"{total_work_hours}:{total_work_minutes_remainder:02d}"
+        }
     }
     
     return render(request, 'profile/get_profile.html', context=context)
-
-
 
 from django.shortcuts import get_object_or_404, render
 from django.contrib.auth.decorators import user_passes_test

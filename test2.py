@@ -1,202 +1,302 @@
+#!/usr/bin/env python3
+"""
+Скрипт для миграции фото эталонов из папки etalon в структуру Django.
+Работает без запуска Django сервера.
+"""
+
 import os
-import time
-import cv2
-import numpy as np
-import face_recognition
-from PIL import Image, ImageDraw, ImageFont
+import sys
+import json
+import shutil
+from datetime import datetime
+import sqlite3
+from pathlib import Path
 
-# ----------------------------
-# НАСТРОЙКИ
-# ----------------------------
-RTSP_URL = "rtsp://192.168.137.2:554/live/0"
-FPS = 1.0
+# Конфигурация
+BASE_DIR = Path(__file__).parent
+ETALON_DIR = BASE_DIR / "etalon"
+MEDIA_DIR = BASE_DIR / "media"
+EMPLOYEE_FACES_DIR = MEDIA_DIR / "employee_faces"
+DB_PATH = BASE_DIR / "db.sqlite3"  # Путь к вашей базе данных
 
-REFERENCE_FOLDER = "etalon"
+# Создаем директории
+EMPLOYEE_FACES_DIR.mkdir(parents=True, exist_ok=True)
 
-RUNTIME_DIR = "runtime"
-SNAPSHOT_PATH = os.path.join(RUNTIME_DIR, "snapshot.jpg")
-FACES_DIR = os.path.join(RUNTIME_DIR, "faces")
+def connect_db():
+    """Подключаемся к базе данных"""
+    try:
+        conn = sqlite3.connect(str(DB_PATH))
+        conn.row_factory = sqlite3.Row  # Для доступа по имени колонки
+        return conn
+    except sqlite3.Error as e:
+        print(f"❌ Ошибка подключения к БД: {e}")
+        sys.exit(1)
 
-TOLERANCE = 0.5        # 0.45..0.6 (меньше = строже)
-CROP_PAD = 0.25        # поля вокруг лица при вырезке
-DRAW_ON_SNAPSHOT = True  # рисовать рамки/имя на snapshot.jpg
+def get_employees_without_face(conn):
+    """Получаем сотрудников без face_id"""
+    cursor = conn.cursor()
+    
+    # Сначала проверяем, есть ли таблица employees
+    cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='tasks_employee'")
+    if not cursor.fetchone():
+        print("❌ Таблица tasks_employee не найдена!")
+        return []
+    
+    # Получаем сотрудников без face_id
+    cursor.execute("""
+        SELECT id, full_name, face_id, face_photo
+        FROM tasks_employee 
+        WHERE face_id IS NULL OR face_id = 0
+        ORDER BY id
+    """)
+    
+    employees = cursor.fetchall()
+    return employees
 
-# чтобы не плодить 1000 файлов в секунду — можно поставить, например, 1.0
-SAVE_FACE_EVERY_SEC = 0.0
+def update_employee_face(conn, employee_id, face_id, photo_filename):
+    """Обновляем данные сотрудника в БД"""
+    cursor = conn.cursor()
+    
+    # Путь к фото в медиа
+    media_path = f"employee_faces/face_{face_id}.jpg"
+    
+    # Обновляем запись сотрудника
+    try:
+        cursor.execute("""
+            UPDATE tasks_employee 
+            SET face_id = ?, face_photo = ?
+            WHERE id = ?
+        """, (face_id, media_path, employee_id))
+        
+        # Также обновляем фото в папке etalon (на всякий случай)
+        etalon_path = ETALON_DIR / f"{face_id}.jpg"
+        if not etalon_path.exists():
+            shutil.copy2(photo_filename, str(etalon_path))
+        
+        return True
+    except sqlite3.Error as e:
+        print(f"❌ Ошибка обновления сотрудника {employee_id}: {e}")
+        return False
 
-FONT_CANDIDATES = [
-    "./DejaVuSans.ttf",
-    "C:/Windows/Fonts/arial.ttf",
-    "C:/Windows/Fonts/tahoma.ttf",
-]
+def process_etalon_files():
+    """Основная функция обработки файлов"""
+    if not ETALON_DIR.exists():
+        print(f"❌ Директория {ETALON_DIR} не найдена!")
+        return
+    
+    # Подключаемся к БД
+    conn = connect_db()
+    
+    # Получаем список файлов в etalon
+    image_files = []
+    for ext in ('.jpg', '.jpeg', '.png'):
+        image_files.extend(ETALON_DIR.glob(f'*{ext}'))
+    
+    if not image_files:
+        print("⚠ В папке etalon нет изображений")
+        return
+    
+    print(f"📁 Найдено {len(image_files)} изображений в etalon")
+    
+    # Статистика
+    stats = {
+        'total_files': len(image_files),
+        'processed': 0,
+        'skipped': 0,
+        'errors': 0,
+        'mappings': []
+    }
+    
+    # Обрабатываем файлы
+    for img_path in sorted(image_files, key=lambda x: x.name):
+        try:
+            # Извлекаем face_id из имени файла
+            face_id_str = img_path.stem
+            
+            if not face_id_str.isdigit():
+                print(f"⚠ Пропускаем файл {img_path.name} (не числовой ID)")
+                stats['skipped'] += 1
+                continue
+            
+            face_id = int(face_id_str)
+            
+            # Проверяем, есть ли уже сотрудник с таким face_id
+            cursor = conn.cursor()
+            cursor.execute("SELECT id, full_name FROM tasks_employee WHERE face_id = ?", (face_id,))
+            existing = cursor.fetchone()
+            
+            if existing:
+                print(f"⏭️ Face_id={face_id} уже занят сотрудником: {existing['full_name']}")
+                stats['skipped'] += 1
+                continue
+            
+            # Находим сотрудника без face_id
+            employees_without_face = get_employees_without_face(conn)
+            
+            if not employees_without_face:
+                print(f"❌ Нет свободных сотрудников для face_id={face_id}")
+                stats['errors'] += 1
+                continue
+            
+            # Берем первого свободного сотрудника
+            employee = employees_without_face[0]
+            employee_id = employee['id']
+            employee_name = employee['full_name']
+            
+            # Копируем фото в медиа-папку
+            media_filename = f"face_{face_id}.jpg"
+            media_path = EMPLOYEE_FACES_DIR / media_filename
+            
+            shutil.copy2(str(img_path), str(media_path))
+            
+            # Обновляем БД
+            if update_employee_face(conn, employee_id, face_id, img_path):
+                print(f"✅ Назначен face_id={face_id} для {employee_name} (ID: {employee_id})")
+                
+                stats['mappings'].append({
+                    'face_id': face_id,
+                    'employee_id': employee_id,
+                    'employee_name': employee_name,
+                    'original_file': img_path.name,
+                    'media_file': f"employee_faces/{media_filename}"
+                })
+                stats['processed'] += 1
+            else:
+                stats['errors'] += 1
+            
+            # Удаляем сотрудника из списка доступных
+            # (в реальности нужно продолжать поиск следующего)
+            
+        except Exception as e:
+            print(f"❌ Ошибка обработки {img_path.name}: {e}")
+            stats['errors'] += 1
+    
+    # Обновляем names.txt
+    update_names_file(conn)
+    
+    # Сохраняем отчет
+    save_report(stats, conn)
+    
+    # Закрываем соединение
+    conn.commit()
+    conn.close()
+    
+    print("\n" + "="*50)
+    print("📊 ОТЧЕТ О МИГРАЦИИ:")
+    print(f"   Всего файлов: {stats['total_files']}")
+    print(f"   Обработано: {stats['processed']}")
+    print(f"   Пропущено: {stats['skipped']}")
+    print(f"   Ошибок: {stats['errors']}")
+    print(f"   Результат сохранён в: migration_result.json")
 
-# ----------------------------
-# ВСПОМОГАТЕЛЬНЫЕ
-# ----------------------------
-def safe_name(s: str) -> str:
-    bad = '<>:"/\\|?*'
-    for ch in bad:
-        s = s.replace(ch, "_")
-    return s.strip() or "unknown"
+def update_names_file(conn):
+    """Обновляет файл names.txt"""
+    cursor = conn.cursor()
+    
+    # Получаем всех сотрудников с face_id
+    cursor.execute("""
+        SELECT face_id, full_name 
+        FROM tasks_employee 
+        WHERE face_id IS NOT NULL AND face_id != 0
+        ORDER BY face_id
+    """)
+    
+    employees = cursor.fetchall()
+    
+    # Записываем в файл
+    names_file = ETALON_DIR / "names.txt"
+    with open(names_file, 'w', encoding='utf-8') as f:
+        for emp in employees:
+            f.write(f"{emp['full_name']}\n")
+    
+    print(f"\n📝 Обновлён {names_file}: {len(employees)} сотрудников")
 
-def load_font(size=28):
-    for p in FONT_CANDIDATES:
-        if os.path.exists(p):
-            try:
-                return ImageFont.truetype(p, size)
-            except:
-                pass
-    return ImageFont.load_default()
+def save_report(stats, conn):
+    """Сохраняет отчет о миграции"""
+    cursor = conn.cursor()
+    
+    # Получаем итоговое состояние
+    cursor.execute("SELECT COUNT(*) as total FROM tasks_employee")
+    total_employees = cursor.fetchone()['total']
+    
+    cursor.execute("SELECT COUNT(*) as with_face FROM tasks_employee WHERE face_id IS NOT NULL AND face_id != 0")
+    with_face = cursor.fetchone()['with_face']
+    
+    report = {
+        'migration_date': datetime.now().isoformat(),
+        'database': str(DB_PATH),
+        'etalon_dir': str(ETALON_DIR),
+        'media_dir': str(MEDIA_DIR),
+        'statistics': {
+            'total_employees': total_employees,
+            'employees_with_face_id': with_face,
+            'employees_without_face_id': total_employees - with_face,
+            'files_processed': stats
+        },
+        'mappings': stats['mappings'],
+        'next_available_face_id': get_next_face_id(conn)
+    }
+    
+    # Сохраняем в JSON
+    report_file = BASE_DIR / "migration_result.json"
+    with open(report_file, 'w', encoding='utf-8') as f:
+        json.dump(report, f, ensure_ascii=False, indent=2, default=str)
+    
+    return report_file
 
-def load_reference(reference_folder: str):
-    names = []
-    names_path = os.path.join(reference_folder, "names.txt")
-    if os.path.exists(names_path):
-        with open(names_path, "r", encoding="utf-8") as f:
-            names = [line.strip() for line in f if line.strip()]
+def get_next_face_id(conn):
+    """Определяет следующий доступный face_id"""
+    cursor = conn.cursor()
+    
+    # Получаем максимальный face_id
+    cursor.execute("SELECT MAX(face_id) as max_id FROM tasks_employee")
+    result = cursor.fetchone()
+    
+    max_id = result['max_id'] or 0
+    
+    # Проверяем пропуски
+    cursor.execute("SELECT face_id FROM tasks_employee WHERE face_id IS NOT NULL ORDER BY face_id")
+    existing_ids = [row['face_id'] for row in cursor.fetchall()]
+    
+    # Ищем первое свободное число
+    for i in range(0, max_id + 2):
+        if i not in existing_ids:
+            return i
+    
+    return max_id + 1
 
-    encodings = []
-    files = sorted([
-        f for f in os.listdir(reference_folder)
-        if f.lower().endswith((".jpg", ".jpeg", ".png"))
-    ])
+def cleanup_empty_etalon():
+    """Удаляет пустые файлы-заглушки из etalon"""
+    if not ETALON_DIR.exists():
+        return
+    
+    deleted_count = 0
+    for img_path in ETALON_DIR.glob('*.jpg'):
+        if img_path.stat().st_size == 0:
+            img_path.unlink()
+            deleted_count += 1
+    
+    if deleted_count > 0:
+        print(f"🗑️ Удалено {deleted_count} пустых файлов из etalon")
 
-    for file in files:
-        img_path = os.path.join(reference_folder, file)
-        img = face_recognition.load_image_file(img_path)
-        faces = face_recognition.face_encodings(img)
-        if faces:
-            encodings.append(faces[0])
-        else:
-            print(f"[WARN] На эталоне нет лица: {img_path}")
-
-    return names, encodings
-
-def expand_box(top, right, bottom, left, w, h, pad_ratio):
-    bw = right - left
-    bh = bottom - top
-    pad_w = int(bw * pad_ratio)
-    pad_h = int(bh * pad_ratio)
-    left2 = max(0, left - pad_w)
-    top2 = max(0, top - pad_h)
-    right2 = min(w, right + pad_w)
-    bottom2 = min(h, bottom + pad_h)
-    return top2, right2, bottom2, left2
-
-# ----------------------------
-# РАСПОЗНАВАНИЕ (как у тебя по логике, но стабильнее через distance)
-# ----------------------------
-def recognize(frame_bgr, ref_names, ref_encodings):
-    rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
-    locs = face_recognition.face_locations(rgb)
-    encs = face_recognition.face_encodings(rgb, locs)
-
-    recognized = []  # список dict {name, box=(t,r,b,l)}
-    for (t, r, b, l), enc in zip(locs, encs):
-        if not ref_encodings:
-            continue
-
-        distances = face_recognition.face_distance(ref_encodings, enc)
-        best_idx = int(np.argmin(distances))
-        if distances[best_idx] <= TOLERANCE:
-            name = ref_names[best_idx] if best_idx < len(ref_names) else f"ID_{best_idx}"
-            recognized.append({"name": name, "box": (t, r, b, l)})
-
-    return locs, recognized
-
-def draw_boxes(frame_bgr, locs, recognized):
-    # рисуем рамки и подписи (русский через PIL)
-    rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
-    pil_img = Image.fromarray(rgb)
-    draw = ImageDraw.Draw(pil_img)
-    font = load_font(28)
-
-    # быстрый мап box->name для распознанных
-    rec_map = {item["box"]: item["name"] for item in recognized}
-
-    for (t, r, b, l) in locs:
-        name = rec_map.get((t, r, b, l), "Не распознано")
-        draw.rectangle([l, t, r, b], outline=(0, 100, 255), width=3)
-
-        bbox = draw.textbbox((0, 0), name, font=font)
-        tw = bbox[2] - bbox[0]
-        th = bbox[3] - bbox[1]
-
-        x1, y1 = l, b + 6
-        x2, y2 = l + tw + 16, b + th + 16
-        draw.rectangle([x1, y1, x2, y2], fill=(0, 100, 255))
-        draw.text((x1 + 8, y1 + 6), name, fill=(255, 255, 255), font=font)
-
-    out_rgb = np.array(pil_img)
-    return cv2.cvtColor(out_rgb, cv2.COLOR_RGB2BGR)
-
-# ----------------------------
-# MAIN
-# ----------------------------
-def main():
-    os.makedirs(RUNTIME_DIR, exist_ok=True)
-    os.makedirs(FACES_DIR, exist_ok=True)
-
-    ref_names, ref_encodings = load_reference(REFERENCE_FOLDER)
-    print(f"[INFO] Эталонов: {len(ref_encodings)}, имён: {len(ref_names)}")
-
-    cap = cv2.VideoCapture(RTSP_URL, cv2.CAP_FFMPEG)
-    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-
-    if not cap.isOpened():
-        raise RuntimeError("Не удалось открыть RTSP поток")
-
-    interval = 1.0 / FPS
-    last_time = 0.0
-    last_saved_by_name = {}  # name -> ts
-
-    while True:
-        ret, frame = cap.read()
-        if not ret:
-            print("Кадр не получен")
-            time.sleep(0.1)
-            continue
-
-        now = time.time()
-        if now - last_time < interval:
-            continue
-        last_time = now
-
-        # 1) распознаём
-        locs, recognized = recognize(frame, ref_names, ref_encodings)
-
-        # 2) сохраняем snapshot.jpg (перезаписывается)
-        snap = draw_boxes(frame, locs, recognized) if DRAW_ON_SNAPSHOT else frame
-        cv2.imwrite(SNAPSHOT_PATH, snap)
-
-        # 3) сохраняем ТОЛЬКО распознанные лица (кропы)
-        if recognized:
-            h, w = frame.shape[:2]
-            for item in recognized:
-                name = safe_name(item["name"])
-
-                # анти-спам по времени (опционально)
-                if SAVE_FACE_EVERY_SEC > 0:
-                    prev = last_saved_by_name.get(name, 0.0)
-                    if now - prev < SAVE_FACE_EVERY_SEC:
-                        continue
-                    last_saved_by_name[name] = now
-
-                t, r, b, l = item["box"]
-                t2, r2, b2, l2 = expand_box(t, r, b, l, w, h, CROP_PAD)
-                crop = frame[t2:b2, l2:r2]
-                if crop.size == 0:
-                    continue
-
-                person_dir = os.path.join(FACES_DIR, name)
-                os.makedirs(person_dir, exist_ok=True)
-
-                ts = time.strftime("%Y%m%d_%H%M%S")
-                ms = int((now - int(now)) * 1000)
-                out_path = os.path.join(person_dir, f"{ts}_{ms}.jpg")
-                cv2.imwrite(out_path, crop)
-
-        print(f"snapshot обновлён: {SNAPSHOT_PATH}, распознано лиц: {len(recognized)}")
+def backup_database():
+    """Создает резервную копию базы данных"""
+    if DB_PATH.exists():
+        backup_path = DB_PATH.with_suffix(f'.backup.{datetime.now().strftime("%Y%m%d_%H%M%S")}.sqlite3')
+        shutil.copy2(DB_PATH, backup_path)
+        print(f"💾 Создана резервная копия БД: {backup_path.name}")
+        return backup_path
+    return None
 
 if __name__ == "__main__":
-    main()
+    print("🚀 Запуск миграции face_ids")
+    print("="*50)
+    
+    # Создаем резервную копию
+    backup_database()
+    
+    # Очищаем пустые файлы
+    cleanup_empty_etalon()
+    
+    # Запускаем миграцию
+    process_etalon_files()
