@@ -93,6 +93,7 @@ class UserProfile(models.Model):
         return permissions.get(self.role, [])
 
 # Также нужно обновить модель Employee:
+# tracksys/tasks/models.py
 class Employee(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, null=True, blank=True)
     id = models.AutoField(primary_key=True)
@@ -105,8 +106,32 @@ class Employee(models.Model):
         null=True, 
         blank=True
     )
-    face_id = models.PositiveSmallIntegerField(null=True,default=0)
-    # Можно добавить связь с профилем
+    face_id = models.PositiveSmallIntegerField(null=True, default=0, unique=True, verbose_name='Face ID')
+    
+    # НОВОЕ ПОЛЕ: путь к фото для распознавания
+    face_photo = models.ImageField(
+        upload_to='employee_faces/',
+        verbose_name='Фото лица',
+        blank=True,
+        null=True,
+        help_text='Фото для распознавания лица (рекомендуется 300x300)'
+    )
+    
+    # НОВОЕ ПОЛЕ: кодировка лица в JSON
+    face_encoding = models.TextField(
+        verbose_name='Face Encoding',
+        blank=True,
+        null=True,
+        help_text='Векторное представление лица (JSON)'
+    )
+    
+    # НОВОЕ ПОЛЕ: дата обновления кодировки
+    face_encoding_updated = models.DateTimeField(
+        verbose_name='Дата обновления кодировки',
+        blank=True,
+        null=True
+    )
+    
     user_profile = models.ForeignKey(
         UserProfile,
         on_delete=models.SET_NULL,
@@ -114,8 +139,135 @@ class Employee(models.Model):
         blank=True,
         verbose_name='Профиль пользователя'
     )
-
-
+    
+    class Meta:
+        verbose_name = 'Сотрудник'
+        verbose_name_plural = 'Сотрудники'
+    
+    def __str__(self):
+        return self.full_name
+    
+    def generate_face_encoding(self):
+        """Генерирует и сохраняет кодировку лица"""
+        if not self.face_photo:
+            return False
+        
+        import face_recognition
+        import json
+        import numpy as np
+        from django.utils import timezone
+        
+        try:
+            # Загружаем фото
+            image = face_recognition.load_image_file(self.face_photo.path)
+            
+            # Находим лица
+            face_locations = face_recognition.face_locations(image)
+            
+            if not face_locations:
+                print(f"Не найдено лиц на фото сотрудника {self.id}")
+                return False
+            
+            # Берем первое найденное лицо
+            face_encodings = face_recognition.face_encodings(
+                image, 
+                [face_locations[0]]
+            )
+            
+            if not face_encodings:
+                print(f"Не удалось создать кодировку для сотрудника {self.id}")
+                return False
+            
+            # Конвертируем numpy array в JSON
+            encoding_array = face_encodings[0].tolist()
+            self.face_encoding = json.dumps(encoding_array)
+            self.face_encoding_updated = timezone.now()
+            self.save()
+            
+            # Обновляем файлы в папке etalon
+            self.update_etalon_files()
+            
+            return True
+            
+        except Exception as e:
+            print(f"Ошибка генерации кодировки: {e}")
+            return False
+    
+    def update_etalon_files(self):
+        """Обновляет файлы в папке etalon"""
+        import os
+        import shutil
+        
+        etalon_dir = "etalon"
+        os.makedirs(etalon_dir, exist_ok=True)
+        
+        # 1. Копируем фото как face_id.jpg
+        if self.face_photo and self.face_id is not None:
+            etalon_photo = os.path.join(etalon_dir, f"{self.face_id}.jpg")
+            
+            try:
+                shutil.copy2(self.face_photo.path, etalon_photo)
+                print(f"Фото скопировано: {etalon_photo}")
+            except Exception as e:
+                print(f"Ошибка копирования фото: {e}")
+        
+        # 2. Обновляем names.txt
+        self.update_names_file()
+        
+        # 3. Обновляем кэш кодировок
+        self.update_encodings_cache()
+    
+    def update_names_file(self):
+        """Обновляет файл names.txt с именами"""
+        import os
+        
+        etalon_dir = "etalon"
+        names_file = os.path.join(etalon_dir, "names.txt")
+        
+        # Получаем всех сотрудников с face_id, отсортированных по face_id
+        employees = Employee.objects.exclude(
+            face_id__isnull=True
+        ).order_by('face_id')
+        
+        with open(names_file, 'w', encoding='utf-8') as f:
+            for emp in employees:
+                f.write(f"{emp.full_name}\n")
+        
+        print(f"Обновлён {names_file}: {employees.count()} сотрудников")
+    
+    def update_encodings_cache(self):
+        """Создаёт кэш всех кодировок в JSON файле"""
+        import json
+        import os
+        
+        etalon_dir = "etalon"
+        cache_file = os.path.join(etalon_dir, "encodings_cache.json")
+        
+        employees = Employee.objects.exclude(
+            face_encoding__isnull=True
+        ).exclude(
+            face_id__isnull=True
+        ).order_by('face_id')
+        
+        encodings_cache = []
+        
+        for emp in employees:
+            try:
+                if emp.face_encoding:
+                    encoding = json.loads(emp.face_encoding)
+                    encodings_cache.append({
+                        'face_id': emp.face_id,
+                        'employee_id': emp.id,
+                        'name': emp.full_name,
+                        'encoding': encoding
+                    })
+            except:
+                continue
+        
+        with open(cache_file, 'w', encoding='utf-8') as f:
+            json.dump(encodings_cache, f, ensure_ascii=False, indent=2)
+        
+        print(f"Кэш кодировок обновлён: {len(encodings_cache)} записей")
 
 class Attendance(models.Model):
     def attendance_photo_path(instance, filename):
